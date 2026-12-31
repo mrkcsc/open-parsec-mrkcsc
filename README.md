@@ -2,6 +2,8 @@
 
 OpenParsec is a simple, open-source Parsec client for iOS/iPadOS written in Swift using the SwiftUI framework and the Parsec SDK. This project is not affiliated with Parsec.
 
+This fork adds [iPhone touch controls](FORK.md). Build from source to use them. The downloads below come from [upstream](https://github.com/NearFrame/OpenParsec).
+
 ## Downloads
 <p>
 <a href="https://stikstore.app/altdirect/?url=https://github.com/hugeBlack/OpenParsec/releases/download/nightly/altstore.json" target="_blank">
@@ -29,7 +31,7 @@ Touch modes can be set in Settings or the stream menu. Touchpad moves the cursor
 | 2-finger tap | Right click |
 | Press and hold | Drag (Touchpad) |
 | 2-finger drag | Scroll |
-| Pinch | Zoom, with Pinch to Zoom on |
+| Pinch | Zoom around the midpoint between your fingers |
 | 3-finger tap | On-screen keyboard |
 | Swipe in from the left edge | Stream menu, when the buttons are hidden |
 

@@ -40,12 +40,12 @@ final class SettingsStore: ObservableObject {
 			"errorPrompts": false,
 			"showConnectionLog": true,
 			"autoConnectOnLaunch": false,
-			"savedZoomEnabled": false,
+			"savedZoomEnabled": true,
 			"savedConstantFps": false
 		])
 		// values saved back when saving was off would now always apply
 		if defaults.object(forKey: "saveSessionSettings") as? Bool == false {
-			defaults.set(false, forKey: "savedZoomEnabled")
+			defaults.removeObject(forKey: "savedZoomEnabled")
 			defaults.set(false, forKey: "savedConstantFps")
 		}
 		defaults.removeObject(forKey: "saveSessionSettings")
