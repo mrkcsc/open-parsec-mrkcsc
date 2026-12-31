@@ -106,12 +106,6 @@ enum DecoderPref: Int {
     case h265 = 1
 }
 
-enum VideoScaling: Int {
-	case fit
-	case fill
-	case stretch
-}
-
 enum CursorMode: Int {
     case touchpad = 0
     case direct = 1
@@ -418,12 +412,11 @@ class ParsecSDKBridge: ParsecService {
 		guard host.width > 0, host.height > 0 else {
 			return CGPoint(x: point.x * new.width / old.width, y: point.y * new.height / old.height)
 		}
-		let oldScale = min(old.width / host.width, old.height / host.height)
-		let newScale = min(new.width / host.width, new.height / host.height)
-		let hostX = (point.x - (old.width - host.width * oldScale) / 2) / oldScale
-		let hostY = (point.y - (old.height - host.height * oldScale) / 2) / oldScale
-		let x = hostX * newScale + (new.width - host.width * newScale) / 2
-		let y = hostY * newScale + (new.height - host.height * newScale) / 2
+		let scaling = SettingsHandler.videoScaling
+		let before = scaling.streamRect(streamSize: host, contentSize: old)
+		let after = scaling.streamRect(streamSize: host, contentSize: new)
+		let x = after.minX + (point.x - before.minX) * after.width / before.width
+		let y = after.minY + (point.y - before.minY) * after.height / before.height
 		return CGPoint(x: min(max(x, 0), new.width), y: min(max(y, 0), new.height))
 	}
 

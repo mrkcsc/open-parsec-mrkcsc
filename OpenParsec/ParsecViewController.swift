@@ -231,7 +231,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 	}
 
 	func applyFrameRate() {
-		let fps = SettingsHandler.preferredFramesPerSecond == 0 ? UIScreen.main.maximumFramesPerSecond : SettingsHandler.preferredFramesPerSecond
+		let fps = SettingsHandler.preferredFramesPerSecond == 0 ? (view.window?.windowScene?.screen.maximumFramesPerSecond ?? 60) : SettingsHandler.preferredFramesPerSecond
 		(glkView as? ParsecMetalViewController)?.metalView.preferredFramesPerSecond = fps
 		(glkView as? ParsecGLKViewController)?.glkViewController.preferredFramesPerSecond = fps
 	}
@@ -240,6 +240,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 		// ScrollView Setup
 		scrollView = UIScrollView(frame: view.bounds)
 		scrollView.delegate = self
+		scrollView.contentInsetAdjustmentBehavior = .never
 		scrollView.minimumZoomScale = 1.0
 		scrollView.maximumZoomScale = 5.0
 		scrollView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -408,6 +409,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 		scrollView.contentSize = size
 		updateRenderScale()
 		CParsec.setFrame(size.width, size.height, scale)
+		if SettingsHandler.preferredFramesPerSecond == 0 { applyFrameRate() }
 		positionCursorOverlay()
 		guard widthChanged else { return }
 		clearToolbarModifiers(sendToHost: true)

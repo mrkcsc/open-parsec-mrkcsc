@@ -16,7 +16,7 @@ These are nightly builds from main. Tagged versions are on the [Releases](https:
 
 The .ipa works with AltStore, SideStore, LiveContainer and TrollStore. LiveContainer does not check sources for new builds. For updates, tap install in the source and replace the existing app to get the newest build.
 
-OpenParsec is built against iOS 14 and later.
+OpenParsec supports iOS 15 and later.
 
 OpenParsec will never support App Store distribution as it bundles the Parsec SDK, which can't be redistributed under App Store policies.
 
@@ -61,7 +61,7 @@ Microphone passthrough isn't supported by the last public release of the Parsec 
 For sudden lag or a bitrate that hardly goes over 10 Mbps, run Steam Link's network test. Constant spikes in the graph mean a problem with Apple that the app can do little about, see [here](https://github.com/moonlight-stream/moonlight-ios/issues/627) for more discussion.
 
 ## Building
-Clone with `--recursive` for the Parsec SDK submodule, open `OpenParsec.xcodeproj`, set a team and bundle identifier under Signing & Capabilities, and build. CI builds with Xcode 26.2.
+Clone with `--recursive` for the Parsec SDK submodule, open `OpenParsec.xcodeproj`, set a team and bundle identifier under Signing & Capabilities, and build. Use Xcode 27.1 or later for native iPhone Duo layouts.
 
 ## Contributing
 See [CONTRIBUTING](CONTRIBUTING.md).
