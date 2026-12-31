@@ -92,6 +92,10 @@ struct SettingsView: View {
 							}
 							CatTitle("Keyboard")
 							CatList {
+								CatItem("Auto Keyboard") {
+									Toggle("", isOn: $settings.autoKeyboard)
+										.frame(width: 80)
+								}
 								CatItem("Show Keyboard Button") {
 									Toggle("", isOn: $settings.showKeyboardButton)
 										.frame(width: 80)

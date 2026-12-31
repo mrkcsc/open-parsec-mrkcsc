@@ -1,5 +1,4 @@
 import Foundation
-import CoreGraphics
 
 struct PictureRect {
 	let x: Float

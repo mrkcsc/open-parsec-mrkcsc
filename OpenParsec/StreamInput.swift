@@ -20,6 +20,8 @@ final class StreamInputState {
 	var keyboardFrameInScreen = CGRect.null
 	var keyboardViewportShift: CGFloat = 0
 	var lastTapContentPoint: CGPoint?
+	var autoKeyboardTimer: Timer?
+	var autoKeyboardTrigger = AutoKeyboardTrigger()
 
 	init(hostID: String?) {
 		self.hostID = hostID
@@ -110,12 +112,14 @@ extension ParsecViewController {
 		guard let window = viewIfLoaded?.window,
 			  let frame = (notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
 		if let screen = notification.object as? UIScreen, screen != window.screen { return }
+		cancelAutoKeyboard()
 		streamInput.keyboardFrameInScreen = frame
 		updateKeyboardViewport(notification: notification)
 		onKeyboardVisibilityChanged?(keyboardVisible)
 	}
 
 	@objc func keyboardWillHide(notification: NSNotification) {
+		cancelAutoKeyboard()
 		streamInput.keyboardFrameInScreen = .null
 		updateKeyboardViewport(notification: notification)
 		onKeyboardVisibilityChanged?(false)
@@ -156,6 +160,44 @@ extension ParsecViewController {
 		UIView.animate(withDuration: duration, delay: 0,
 			options: [UIView.AnimationOptions(rawValue: curve << 16), .beginFromCurrentState, .allowUserInteraction],
 			animations: changes)
+	}
+
+	private func requestAutoKeyboard() {
+		cancelAutoKeyboard()
+		guard SettingsStore.shared.autoKeyboard, !keyboardVisible else { return }
+		streamInput.autoKeyboardTrigger.arm(at: CACurrentMediaTime())
+		let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] timer in
+			guard let self else { timer.invalidate(); return }
+			self.checkAutoKeyboard()
+		}
+		streamInput.autoKeyboardTimer = timer
+		RunLoop.main.add(timer, forMode: .common)
+	}
+
+	private func checkAutoKeyboard() {
+		guard SettingsStore.shared.autoKeyboard, !keyboardVisible, !keysPaused, activeTouches.isEmpty,
+			  viewIfLoaded?.window != nil, UIApplication.shared.applicationState == .active,
+			  ParsecBackgroundManager.shared.hasActiveConnection,
+			  !ParsecBackgroundManager.shared.isMarkedForReconnect else {
+			cancelAutoKeyboard()
+			return
+		}
+		let mouse = CParsec.mouseInfo
+		let textCursor = !mouse.cursorHidden && !mouse.mousePositionRelative &&
+			mouse.cursorImg.map { TextCursorDetector.matches($0,
+				hotspot: CGPoint(x: mouse.cursorHotX, y: mouse.cursorHotY)) } == true
+		if streamInput.autoKeyboardTrigger.shouldOpen(at: CACurrentMediaTime(), textCursor: textCursor) {
+			cancelAutoKeyboard()
+			setKeyboardVisible(true)
+		} else if !streamInput.autoKeyboardTrigger.isPending {
+			cancelAutoKeyboard()
+		}
+	}
+
+	func cancelAutoKeyboard() {
+		streamInput.autoKeyboardTimer?.invalidate()
+		streamInput.autoKeyboardTimer = nil
+		streamInput.autoKeyboardTrigger.cancel()
 	}
 
 	// MARK: - Touch input
@@ -283,6 +325,7 @@ extension ParsecViewController {
 			tapMouse(button: 1, at: location)
 		}
 		streamInput.lastTapContentPoint = CParsec.mouseInfo.mousePositionRelative ? nil : cursorContentPos
+		requestAutoKeyboard()
 	}
 
 	func tapMouse(button: Int, at location: CGPoint) {

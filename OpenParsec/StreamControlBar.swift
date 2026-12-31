@@ -28,6 +28,9 @@ extension ParsecView {
 		Button(action: parsecViewController.resetZoom) {
 			sessionRow("Reset Zoom", "arrow.counterclockwise")
 		}
+		Button(action: { settingsStore.autoKeyboard.toggle() }) {
+			sessionRow("Auto Keyboard", "keyboard", localizedString(settingsStore.autoKeyboard ? "ON" : "OFF"))
+		}
 	}
 }
 

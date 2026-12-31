@@ -12,4 +12,4 @@ Choose **Tap to click** in the session menu or Settings to click directly under 
 
 The toolbar opens the session menu and toggles the keyboard.
 
-Tap with three fingers to toggle the keyboard. The view moves only when the keyboard would cover the tapped spot or, without a recent tap, part of the stream.
+Tap with three fingers to toggle the keyboard. **Auto Keyboard** can also open it after a tap over a text cursor. Selectable text can trigger it, and custom cursors may go undetected. The view moves only when the keyboard would cover the tapped spot or, without a recent tap, part of the stream.

@@ -796,7 +796,10 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 		streamInput.threeFingerGesture = nil
 		if old == 0 { streamInput.threeFingerDidMove = false }
 		if new > 3 { streamInput.threeFingerDidMove = true }
-		if new > old { stopMomentum() }   // any new finger cancels an in-progress glide
+		if new > old {
+			stopMomentum()
+			cancelAutoKeyboard()
+		}
 		if new == 0 {
 			let flingCursor = (old == 1) && isDragging && !twoFingerResidual && !clickHoldActive && !suppressSingleFingerTap
 			let flingScroll = (old >= 2) && (streamInput.twoFingerGesture?.mode == .scroll)
@@ -863,6 +866,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 
 	// Drop all touch state and release any held button so nothing sticks when backgrounded.
 	func flushAllTouches() {
+		cancelAutoKeyboard()
 		streamInput.threeFingerGesture = nil
 		streamInput.threeFingerDidMove = true
 		twoFingerDidMove = true
@@ -1555,6 +1559,7 @@ extension ParsecViewController: UIKeyInput, UITextInputTraits {
 	}
 
 	@objc func doneTapped() {
+		cancelAutoKeyboard()
 		// Resign first responder to dismiss the keyboard
 		resignFirstResponder()
 	}
@@ -1565,16 +1570,14 @@ extension ParsecViewController: UIKeyInput, UITextInputTraits {
     // 3. call becomeFirstResponder().
     // 4. Do NOT simplify this to a synchronous call, or it will fail in some race conditions.
 	func setKeyboardVisible(_ visible: Bool) {
+		cancelAutoKeyboard()
 		keyboardVisible = visible
 		if visible {
-            DispatchQueue.main.async {
-                self.reloadInputViews()
-                let success = self.becomeFirstResponder()
-                if !success {
-                   // Fallback: try again? or just log (can't log).
-                   // Maybe ensure user interaction is on on window?
-                }
-            }
+			DispatchQueue.main.async { [weak self] in
+				guard let self, self.keyboardVisible else { return }
+				self.reloadInputViews()
+				self.becomeFirstResponder()
+			}
 		} else {
 			resignFirstResponder()
 		}

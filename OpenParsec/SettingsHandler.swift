@@ -86,6 +86,11 @@ final class SettingsStore: ObservableObject {
 		set { store(newValue.rawValue, "cursorMode") }
 	}
 
+	var autoKeyboard: Bool {
+		get { defaults.bool(forKey: "autoKeyboard") }
+		set { store(newValue, "autoKeyboard") }
+	}
+
 	var cursorMomentum: Bool {
 		get { defaults.bool(forKey: "cursorMomentum") }
 		set { store(newValue, "cursorMomentum") }
