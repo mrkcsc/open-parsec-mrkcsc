@@ -6,6 +6,7 @@ final class StreamInputState {
 	let store = HostViewportStore()
 	var pendingViewport: SavedViewport?
 	var viewportStreamSize: CGSize?
+	var viewportScaling = SettingsHandler.videoScaling
 	var viewportHasAppeared = false
 	var preserveRestoredViewport = false
 
@@ -44,10 +45,22 @@ extension ParsecViewController {
 
 	func updateViewportStreamSize(_ size: CGSize) {
 		guard size.width > 0, size.height > 0 else { return }
-		guard size != streamInput.viewportStreamSize || streamInput.pendingViewport != nil else { return }
+		let scaling = SettingsHandler.videoScaling
+		guard size != streamInput.viewportStreamSize || scaling != streamInput.viewportScaling ||
+			streamInput.pendingViewport != nil else { return }
 		if streamInput.pendingViewport == nil { streamInput.pendingViewport = currentViewport() }
 		streamInput.viewportStreamSize = size
+		streamInput.viewportScaling = scaling
 		restoreViewportIfNeeded()
+	}
+
+	private var streamSize: CGSize {
+		streamInput.viewportStreamSize ?? CGSize(width: CGFloat(CParsec.hostWidth), height: CGFloat(CParsec.hostHeight))
+	}
+
+	var panBounds: PanBounds {
+		PanBounds(contentSize: contentView.bounds.size, viewportSize: scrollView.bounds.size, streamSize: streamSize,
+			scaling: SettingsHandler.videoScaling, zoom: scrollView.zoomScale, bottomInset: scrollView.contentInset.bottom)
 	}
 
 	private func currentViewport() -> SavedViewport? {
@@ -55,7 +68,7 @@ extension ParsecViewController {
 		return SavedViewport(viewport: ZoomViewport(scale: scrollView.zoomScale, offset: scrollView.contentOffset),
 			contentSize: contentView.bounds.size,
 			viewportSize: CGSize(width: lastLaidOutWidth, height: lastLaidOutHeight),
-			streamSize: viewportStreamSize, scaling: SettingsHandler.videoScaling, keyboardShift: streamInput.keyboardViewportShift)
+			streamSize: viewportStreamSize, scaling: streamInput.viewportScaling, keyboardShift: streamInput.keyboardViewportShift)
 	}
 
 	func saveViewport() {
@@ -130,8 +143,7 @@ extension ParsecViewController {
 		let intersection = view.bounds.intersection(keyboard)
 		keyboardVisible = !intersection.isNull && !intersection.isEmpty
 		let layout = KeyboardViewport.avoiding(keyboard, viewportSize: view.bounds.size,
-			contentSize: contentView.bounds.size,
-			streamSize: CGSize(width: CGFloat(CParsec.hostWidth), height: CGFloat(CParsec.hostHeight)),
+			contentSize: contentView.bounds.size, streamSize: streamSize,
 			scaling: SettingsHandler.videoScaling, zoom: scrollView.zoomScale, offset: scrollView.contentOffset,
 			previousShift: streamInput.keyboardViewportShift, tapPoint: streamInput.lastTapContentPoint)
 		keyboardHeight = layout.coveredBottom
@@ -251,7 +263,7 @@ extension ParsecViewController {
 		let viewport = ZoomViewport(scale: scrollView.zoomScale, offset: scrollView.contentOffset)
 		let next = viewport.pinching(by: scaleFactor, from: previousAnchor, to: anchor,
 			contentSize: contentView.bounds.size, viewportSize: scrollView.bounds.size,
-			bottomInset: scrollView.contentInset.bottom,
+			streamSize: streamSize, scaling: SettingsHandler.videoScaling, bottomInset: scrollView.contentInset.bottom,
 			scaleRange: scrollView.minimumZoomScale...scrollView.maximumZoomScale)
 		scrollView.zoomScale = next.scale
 		pinnedToKeyboard = false
@@ -286,12 +298,9 @@ extension ParsecViewController {
 		var targetY = scrollView.contentOffset.y
 		targetX = min(max(targetX, cursorX - visibleWidth + marginX), cursorX - marginX)
 		targetY = min(max(targetY, cursorY - visibleHeight + marginY), cursorY - marginY)
-		let maxX = max(0, scrollView.contentSize.width - scrollView.bounds.width)
-		let maxY = max(0, scrollView.contentSize.height - scrollView.bounds.height + bottomInset)
-		targetX = min(max(0, targetX), maxX)
-		targetY = min(max(0, targetY), maxY)
-		if abs(targetY - scrollView.contentOffset.y) > 0.01 { streamInput.keyboardViewportShift = 0 }
-		scrollView.setContentOffset(CGPoint(x: targetX, y: targetY), animated: false)
+		let target = panBounds.clamped(CGPoint(x: targetX, y: targetY))
+		if abs(target.y - scrollView.contentOffset.y) > 0.01 { streamInput.keyboardViewportShift = 0 }
+		scrollView.setContentOffset(target, animated: false)
 	}
 
 	func setCursorMode(_ mode: CursorMode) {

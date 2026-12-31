@@ -58,16 +58,16 @@ struct ZoomViewport {
 	let offset: CGPoint
 
 	func pinching(by factor: CGFloat, from previousAnchor: CGPoint, to anchor: CGPoint,
-				  contentSize: CGSize, viewportSize: CGSize, bottomInset: CGFloat,
+				  contentSize: CGSize, viewportSize: CGSize, streamSize: CGSize = .zero,
+				  scaling: VideoScaling = .fit, bottomInset: CGFloat,
 				  scaleRange: ClosedRange<CGFloat>) -> ZoomViewport {
 		guard factor.isFinite, factor > 0, scale > 0 else { return self }
 		let nextScale = min(max(scale * factor, scaleRange.lowerBound), scaleRange.upperBound)
 		let contentAnchor = CGPoint(x: (offset.x + previousAnchor.x) / scale,
 									y: (offset.y + previousAnchor.y) / scale)
-		let maxX = max(0, contentSize.width * nextScale - viewportSize.width)
-		let maxY = max(0, contentSize.height * nextScale - viewportSize.height + bottomInset)
-		let nextOffset = CGPoint(x: min(max(0, contentAnchor.x * nextScale - anchor.x), maxX),
-								 y: min(max(0, contentAnchor.y * nextScale - anchor.y), maxY))
-		return ZoomViewport(scale: nextScale, offset: nextOffset)
+		let bounds = PanBounds(contentSize: contentSize, viewportSize: viewportSize, streamSize: streamSize,
+			scaling: scaling, zoom: nextScale, bottomInset: bottomInset)
+		let nextOffset = CGPoint(x: contentAnchor.x * nextScale - anchor.x, y: contentAnchor.y * nextScale - anchor.y)
+		return ZoomViewport(scale: nextScale, offset: bounds.clamped(nextOffset))
 	}
 }

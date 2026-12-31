@@ -12,16 +12,15 @@ struct KeyboardViewport {
 						 previousShift: CGFloat, tapPoint: CGPoint?) -> KeyboardViewport {
 		let viewport = CGRect(origin: .zero, size: viewportSize)
 		let occlusion = viewport.intersection(keyboard)
-		let maxX = max(0, contentSize.width * zoom - viewportSize.width)
-		let maxY = max(0, contentSize.height * zoom - viewportSize.height)
-		var base = CGPoint(x: min(maxX, max(0, offset.x)), y: max(0, offset.y - previousShift))
+		let bounds = PanBounds(contentSize: contentSize, viewportSize: viewportSize, streamSize: streamSize,
+			scaling: scaling, zoom: zoom)
+		let base = CGPoint(x: bounds.clamped(offset).x, y: max(0, offset.y - previousShift))
 		guard !occlusion.isNull, !occlusion.isEmpty else {
-			base.y = min(base.y, maxY)
-			return KeyboardViewport(offset: base, bottomInset: 0, shift: 0, coveredBottom: 0,
+			return KeyboardViewport(offset: bounds.clamped(base), bottomInset: 0, shift: 0, coveredBottom: 0,
 				pictureFitsAboveKeyboard: false)
 		}
 
-		let stream = scaling.streamRect(streamSize: streamSize, contentSize: contentSize)
+		let stream = bounds.stream
 		let visibleStream = CGRect(x: stream.minX * zoom - base.x, y: stream.minY * zoom - base.y,
 			width: stream.width * zoom, height: stream.height * zoom).intersection(viewport)
 		var target = visibleStream
@@ -38,6 +37,7 @@ struct KeyboardViewport {
 		let coversBottom = occlusion.maxY >= viewport.maxY - 1 &&
 			occlusion.minX <= viewport.minX && occlusion.maxX >= viewport.maxX
 		let coveredBottom = coversBottom ? occlusion.height : 0
+		let maxY = max(0, contentSize.height * zoom - viewportSize.height)
 		let next = CGPoint(x: base.x, y: base.y + shift)
 		let fits = coveredBottom > 0 && zoom <= 1 &&
 			stream.minY >= next.y && stream.maxY - next.y <= viewport.height - coveredBottom
