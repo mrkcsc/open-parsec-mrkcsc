@@ -127,6 +127,10 @@
 "Start Muted" = "음소거 상태로 시작";
 "Tap to click" = "탭하여 클릭";
 "Reset Zoom" = "확대/축소 초기화";
+"Session menu" = "세션 메뉴";
+"Close session menu" = "세션 메뉴 닫기";
+"Show keyboard" = "키보드 표시";
+"Hide keyboard" = "키보드 숨기기";
 "Sync Clipboard" = "클립보드 동기화";
 "Developer" = "개발자";
 "Auto Reconnect" = "자동 재연결";

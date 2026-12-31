@@ -10,4 +10,6 @@ Choose **Tap to click** in the session menu or Settings to click directly under 
 
 ## Session controls
 
+The toolbar opens the session menu and toggles the keyboard.
+
 Tap with three fingers to toggle the keyboard. The view moves only when the keyboard would cover the tapped spot or, without a recent tap, part of the stream.
