@@ -3,8 +3,7 @@ import ParsecSDK
 
 struct MainView: View {
 	var controller: ContentView?
-
-	@State private var page: Page = .hosts
+	@Environment(\.railEdge) private var railEdge
 
 	// Host page vars
 	@State var hostCountStr: String = localizedFormat("%d hosts", 0)
@@ -56,72 +55,9 @@ struct MainView: View {
 
 	var body: some View {
 		ZStack {
-			// Background
-			Rectangle()
-				.fill(Color("BackgroundTab"))
-				.edgesIgnoringSafeArea(.all)
-			Rectangle()
-				.fill(Color("BackgroundGray"))
-				.padding(.vertical, 52)
-
-			// Main controls
-			VStack {
-				// Navigation controls
-				HStack {
-					Button(action: { showLogoutAlert = true }, label: { Image("SymbolExit").scaleEffect(x: -1) })
-						.padding()
-						.alert(isPresented: $showLogoutAlert) {
-							Alert(title: Text("Are you sure you want to logout?"), primaryButton: .destructive(Text("Logout"), action: logout), secondaryButton: .cancel(Text("Cancel")))
-						}
-//					Button(action: {
-//						if let c = controller
-//						{
-//							c.setView(.test)
-//
-//						}
-//						
-//					}, label: {
-//						Text("Show TestView")
-//					})
-
-					Spacer()
-					HStack {
-						if page == .hosts {
-							// Probably not the best solution for equal spacing, but I don't know how to do math properly in SwiftUI. Please send me an issue if you have a better solution.
-							Image(systemName: "arrow.clockwise")
-								.padding(4)
-								.opacity(0)
-
-							Text(hostCountStr)
-								.multilineTextAlignment(.center)
-								.foregroundColor(Color("Foreground"))
-								.font(.system(size: 20, weight: .medium))
-							Button(action: refreshHosts, label: { Image(systemName: "arrow.clockwise") })
-								.padding(4)
-								.disabled(isRefreshing)
-								.opacity(isRefreshing ? 0.4 : 1)
-						} else if page == .friends {
-							Text(friendCountStr)
-								.multilineTextAlignment(.center)
-								.foregroundColor(Color("Foreground"))
-								.font(.system(size: 20, weight: .medium))
-						}
-					}
-					Spacer()
-					Button(action: { withAnimation(.easeInOut(duration: 0.24)) { inSettings = true } }, label: { Image(systemName: "gear") })
-						.padding()
-				}
-				.foregroundColor(Color("AccentColor"))
-				.background(Color("BackgroundTab")
-					.frame(height: 52)
-					.shadow(color: Color("Shading"), radius: 4, y: 6)
-					.mask(Rectangle().frame(height: 80).offset(y: 50))
-				)
-				.zIndex(1)
-
-				ZStack {
-					// Hosts page
-					ScrollView(.vertical) {
+			TabView {
+				PageNavigation {
+					pageList(hostCountStr) {
 						VStack {
 							if sessionExpired {
 								HStack {
@@ -172,6 +108,7 @@ struct MainView: View {
 								}
 							} else if !refreshTime.isEmpty {
 								Text(refreshTime)
+									.font(.subheadline)
 									.multilineTextAlignment(.center)
 									.opacity(0.5)
 							}
@@ -283,18 +220,21 @@ struct MainView: View {
 								}
 							}
 						}
-						.padding()
-						.frame(maxWidth: .infinity)
 					}
-					.frame(maxWidth: .infinity, maxHeight: .infinity)
-					.background(Color("BackgroundGray"))
-					.contentShape(Rectangle())
-					.zIndex(page == .hosts ? 0 : -1)
-					.disabled(page != .hosts)
-					.opacity(page == .hosts ? 1 : 0)
+					.toolbar {
+						ToolbarItem(placement: .topBarTrailing) {
+							Button(action: refreshHosts) {
+								Label("Refresh", systemImage: "arrow.clockwise")
+							}
+							.disabled(isRefreshing)
+						}
+						accountActions
+					}
+				}
+				.tabItem { Label("Hosts", systemImage: "desktopcomputer") }
 
-					// Friends page
-					ScrollView(.vertical) {
+				PageNavigation {
+					pageList(friendCountStr) {
 						VStack {
 							if let user = userInfo {
 								Text("You")
@@ -367,55 +307,32 @@ struct MainView: View {
 								}
 							}
 						}
-						.padding()
 					}
-					.zIndex(page == .friends ? 0 : -1)
-					.disabled(page != .friends)
-					.opacity(page == .friends ? 1 : 0)
+					.toolbar { accountActions }
 				}
-				.padding(.top, -8)
-				.frame(maxWidth: .infinity)
-				.alert(isPresented: $showBaseAlert) {
-					if showConnectionHelp {
-						return Alert(title: Text("Connection failed"), message: Text(baseAlertText),
-							primaryButton: .default(Text("Open App Settings"), action: {
-								if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-							}), secondaryButton: .cancel(Text("OK")))
-					}
-					return Alert(title: Text(baseAlertText))
+				.tabItem { Label("Friends", systemImage: "person.2.fill") }
+			}
+			.tint(Color("AccentColor"))
+			.overlay {
+				if let railEdge {
+					HStack { Divider() }
+						.frame(maxWidth: .infinity, alignment: railEdge == .leading ? .leading : .trailing)
+						.ignoresSafeArea(.container, edges: .vertical)
+						.allowsHitTesting(false)
 				}
-
-				// Page controls
-				HStack {
-					Spacer()
-					Button(action: { page = .hosts }, label:
-					{
-						VStack {
-							Image(systemName: "desktopcomputer")
-							Text("Hosts")
-						}
-					})
-					.foregroundColor(Color(page == .hosts ? "AccentColor" : "ForegroundInactive"))
-					.disabled(page == .hosts)
-					Spacer()
-					Button(action: { page = .friends }, label:
-					{
-						VStack {
-							Image(systemName: "person.2.fill")
-							Text("Friends")
-						}
-					})
-					.foregroundColor(Color(page == .friends ? "AccentColor" : "ForegroundInactive"))
-					.disabled(page == .friends)
-					Spacer()
+			}
+			.alert("Are you sure you want to logout?", isPresented: $showLogoutAlert) {
+				Button("Logout", role: .destructive, action: logout)
+				Button("Cancel", role: .cancel) {}
+			}
+			.alert(isPresented: $showBaseAlert) {
+				if showConnectionHelp {
+					return Alert(title: Text("Connection failed"), message: Text(baseAlertText),
+						primaryButton: .default(Text("Open App Settings"), action: {
+							if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+						}), secondaryButton: .cancel(Text("OK")))
 				}
-				.padding([.leading, .bottom, .trailing], 4)
-				.background(Color("BackgroundTab")
-					.padding(.top, -8)
-					.shadow(color: Color("Shading"), radius: 4, y: -2)
-					.mask(Rectangle().frame(height: 80).offset(y: -50))
-				)
-				.zIndex(1)
+				return Alert(title: Text(baseAlertText))
 			}
 			.onAppear(perform: initView)
 			.onDisappear {
@@ -455,6 +372,47 @@ struct MainView: View {
 			}
 		}
 		.foregroundColor(Color("Foreground"))
+	}
+
+	private func pageList<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+		ScrollView {
+			VStack {
+				if railEdge != nil {
+					Text(title)
+						.font(.title3.weight(.semibold))
+						.accessibilityAddTraits(.isHeader)
+				}
+				content()
+			}
+			.padding()
+			.frame(maxWidth: .infinity)
+		}
+		.contentShape(Rectangle())
+		.background(Color("BackgroundGray"), ignoresSafeAreaEdges: .vertical)
+		.background(Color("BackgroundTab"))
+		.navigationTitle(railEdge == nil ? title : "")
+		.navigationBarTitleDisplayMode(.inline)
+	}
+
+	@ToolbarContentBuilder
+	private var accountActions: some ToolbarContent {
+		ToolbarItem(placement: .primaryAction) {
+			Button {
+				withAnimation(.easeInOut(duration: 0.24)) { inSettings = true }
+			} label: {
+				Label("Settings", systemImage: "gear")
+			}
+		}
+		ToolbarItem(placement: logoutPlacement) {
+			Button(role: .destructive, action: { showLogoutAlert = true }) {
+				Label("Logout", systemImage: "rectangle.portrait.and.arrow.right")
+			}
+		}
+	}
+
+	private var logoutPlacement: ToolbarItemPlacement {
+		if #available(iOS 16.0, *) { return .secondaryAction }
+		return .topBarLeading
 	}
 
 	func initView() {
@@ -854,7 +812,22 @@ struct IdentifiableUserInfo: Identifiable {
 	var username: String // User Display Name
 }
 
-private enum Page {
-	case hosts
-	case friends
+private struct PageNavigation<Content: View>: View {
+	@ViewBuilder let content: Content
+
+	var body: some View {
+		if #available(iOS 16.0, *) {
+			NavigationStack { content }
+		} else {
+			NavigationView { content }
+				.navigationViewStyle(.stack)
+		}
+	}
+}
+
+private extension EnvironmentValues {
+	var railEdge: HorizontalEdge? {
+		if #available(iOS 27.1, *) { return toolbarVerticalEdge }
+		return nil
+	}
 }
