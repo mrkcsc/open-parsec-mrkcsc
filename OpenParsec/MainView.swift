@@ -157,67 +157,8 @@ struct MainView: View {
 								.background(Rectangle().fill(Color("BackgroundCard")))
 								.cornerRadius(8)
 							}
-							ForEach(hosts) { i in
-								ZStack {
-									VStack {
-										URLImage(url: URL(string: "https://parsecusercontent.com/cors-resize-image/w=64,h=64,fit=crop,background=white,q=90,f=jpeg/avatars/\(String(i.user.id))/avatar"),
-												output:
-												{
-													$0
-														.resizable()
-														.aspectRatio(contentMode: .fit)
-														.frame(width: 64, height: 64)
-														.cornerRadius(8)
-												},
-												placeholder:
-												{
-													Image("IconTransparent")
-														.resizable()
-														.aspectRatio(contentMode: .fit)
-														.frame(width: 64, height: 64)
-														.background(Rectangle().fill(Color("BackgroundPrompt")))
-														.cornerRadius(8)
-												})
-										Text(i.hostname)
-											.font(.system(size: 20, weight: .medium))
-											.multilineTextAlignment(.center)
-										Text("\(i.user.name)#\(String(i.user.id))")
-											.font(.system(size: 16, weight: .medium))
-											.multilineTextAlignment(.center)
-											.opacity(0.5)
-										Button(action: { connectTo(i) }) {
-											Text("Connect")
-												.lineLimit(1)
-												.fixedSize()
-												.foregroundColor(.white)
-												.padding(.horizontal, 28)
-												.frame(minHeight: 44)
-												.background(Color("AccentColor"))
-												.cornerRadius(8)
-										}
-									}
-
-									if i.connections > 0 {
-										VStack {
-											HStack {
-												Image(systemName: "person.fill")
-												Text(String(i.connections))
-													.font(.system(size: 16, weight: .medium))
-												Spacer()
-											}
-											Spacer()
-										}
-									}
-								}
-								.padding()
-								.frame(maxWidth: 400)
-								.background(Rectangle().fill(Color("BackgroundCard")))
-								.cornerRadius(8)
-								.contextMenu {
-									Button(action: { UIPasteboard.general.string = i.hostname }) {
-										Label("Copy Name", systemImage: "doc.on.doc")
-									}
-								}
+							ForEach(hosts) { host in
+								HostCard(host: host) { connectTo(host) }
 							}
 						}
 					}
@@ -810,6 +751,85 @@ struct IdentifiableHostInfo: Identifiable {
 struct IdentifiableUserInfo: Identifiable {
 	var id: Int // User ID
 	var username: String // User Display Name
+}
+
+private struct HostCard: View {
+	let host: IdentifiableHostInfo
+	let connect: () -> Void
+
+	@Environment(\.dynamicTypeSize) private var typeSize
+
+	var body: some View {
+		Group {
+			if typeSize.isAccessibilitySize {
+				VStack(alignment: .leading, spacing: 12) {
+					avatar
+					details
+					connectButton
+				}
+			} else {
+				HStack(spacing: 12) {
+					avatar
+					details
+					connectButton
+				}
+			}
+		}
+		.padding(.horizontal, 16)
+		.padding(.vertical, 12)
+		.frame(maxWidth: 400)
+		.background(Color("BackgroundCard"))
+		.cornerRadius(8)
+		.contextMenu {
+			Button(action: { UIPasteboard.general.string = host.hostname }) {
+				Label("Copy Name", systemImage: "doc.on.doc")
+			}
+		}
+	}
+
+	private var avatar: some View {
+		URLImage(url: URL(string: "https://parsecusercontent.com/cors-resize-image/w=64,h=64,fit=crop,background=white,q=90,f=jpeg/avatars/\(host.user.id)/avatar")) { image in
+			image.resizable().scaledToFit()
+		} placeholder: {
+			Image("IconTransparent").resizable().scaledToFit()
+		}
+		.frame(width: 48, height: 48)
+		.background(Color("BackgroundPrompt"))
+		.cornerRadius(8)
+		.accessibilityHidden(true)
+	}
+
+	private var details: some View {
+		VStack(alignment: .leading, spacing: 3) {
+			Text(host.hostname)
+				.font(.headline)
+			HStack(spacing: 6) {
+				// Allow a wrap before the numeric tag without adding a visible space.
+				Text("\(host.user.name)\u{200B}#\(String(host.user.id))")
+					.lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+					.minimumScaleFactor(0.85)
+				if host.connections > 0 {
+					Label(String(host.connections), systemImage: "person.fill")
+						.fixedSize()
+				}
+			}
+			.font(.subheadline)
+			.opacity(0.65)
+		}
+		.frame(maxWidth: .infinity, alignment: .leading)
+	}
+
+	private var connectButton: some View {
+		Button(action: connect) {
+			Text("Connect")
+				.foregroundColor(.white)
+				.padding(.horizontal, 16)
+				.frame(minHeight: 44)
+				.background(Color("AccentColor"))
+				.cornerRadius(8)
+		}
+		.fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+	}
 }
 
 private struct PageNavigation<Content: View>: View {
