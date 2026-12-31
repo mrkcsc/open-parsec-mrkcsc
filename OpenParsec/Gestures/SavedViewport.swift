@@ -14,11 +14,10 @@ struct SavedViewport: Codable, Equatable {
 			  viewport.scale.isFinite, viewport.scale > 0,
 			  viewport.offset.x.isFinite, viewport.offset.y.isFinite, keyboardShift.isFinite else { return nil }
 		scale = viewport.scale
-		let stream = scaling.streamRect(streamSize: streamSize, contentSize: contentSize)
-		let maxX = max(0, contentSize.width * scale - viewportSize.width)
-		let maxY = max(0, contentSize.height * scale - viewportSize.height)
-		let offset = CGPoint(x: min(maxX, max(0, viewport.offset.x)),
-			y: min(maxY, max(0, viewport.offset.y - keyboardShift)))
+		let bounds = PanBounds(contentSize: contentSize, viewportSize: viewportSize, streamSize: streamSize,
+			scaling: scaling, zoom: scale)
+		let stream = bounds.stream
+		let offset = bounds.clamped(CGPoint(x: viewport.offset.x, y: viewport.offset.y - keyboardShift))
 		// Store the center relative to the remote desktop, independent of letterboxing.
 		center = CGPoint(x: ((offset.x + viewportSize.width / 2) / scale - stream.minX) / stream.width,
 			y: ((offset.y + viewportSize.height / 2) / scale - stream.minY) / stream.height)
@@ -28,12 +27,12 @@ struct SavedViewport: Codable, Equatable {
 				  scaleRange: ClosedRange<CGFloat>) -> ZoomViewport? {
 		guard isValid, Self.validSizes(contentSize, viewportSize, streamSize) else { return nil }
 		let zoom = min(scaleRange.upperBound, max(scaleRange.lowerBound, scale))
-		let stream = scaling.streamRect(streamSize: streamSize, contentSize: contentSize)
-		let maxX = max(0, contentSize.width * zoom - viewportSize.width)
-		let maxY = max(0, contentSize.height * zoom - viewportSize.height)
-		return ZoomViewport(scale: zoom, offset: CGPoint(
-			x: min(maxX, max(0, (stream.minX + center.x * stream.width) * zoom - viewportSize.width / 2)),
-			y: min(maxY, max(0, (stream.minY + center.y * stream.height) * zoom - viewportSize.height / 2))))
+		let bounds = PanBounds(contentSize: contentSize, viewportSize: viewportSize, streamSize: streamSize,
+			scaling: scaling, zoom: zoom)
+		let stream = bounds.stream
+		let offset = CGPoint(x: (stream.minX + center.x * stream.width) * zoom - viewportSize.width / 2,
+			y: (stream.minY + center.y * stream.height) * zoom - viewportSize.height / 2)
+		return ZoomViewport(scale: zoom, offset: bounds.clamped(offset))
 	}
 
 	private static func validSizes(_ sizes: CGSize...) -> Bool {

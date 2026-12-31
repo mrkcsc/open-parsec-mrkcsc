@@ -693,18 +693,15 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 			panStartOffset = scrollView.contentOffset
 		}
 		let t = gesture.translation(in: view)
-		let maxX = max(0, scrollView.contentSize.width - scrollView.bounds.width)
-		let maxY = max(0, scrollView.contentSize.height - scrollView.bounds.height + scrollView.contentInset.bottom)
-		let x = min(max(0, panStartOffset.x - t.x), maxX)
-		let y = min(max(-scrollView.contentInset.top, panStartOffset.y - t.y), maxY)
-		scrollView.setContentOffset(CGPoint(x: x, y: y), animated: false)
+		let offset = CGPoint(x: panStartOffset.x - t.x, y: panStartOffset.y - t.y)
+		scrollView.setContentOffset(panBounds.clamped(offset), animated: false)
 		positionCursorOverlay()
 	}
 
 	@objc func handlePanHandleDoubleTap(_ gesture: UITapGestureRecognizer) {
 		streamInput.keyboardViewportShift = 0
-		let maxY = max(0, scrollView.contentSize.height - scrollView.bounds.height + scrollView.contentInset.bottom)
-		let y: CGFloat = scrollView.contentOffset.y < maxY / 2 ? maxY : 0
+		let range = panBounds.vertical
+		let y = scrollView.contentOffset.y < (range.lowerBound + range.upperBound) / 2 ? range.upperBound : range.lowerBound
 		scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: y), animated: true)
 	}
 }
@@ -1218,14 +1215,14 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 			  SettingsHandler.cursorMode != .direct, let cursor = u, !cursor.isHidden else { return }
 		let visibleBottom = view.bounds.height - keyboardHeight
 		let margin = min(50, max(0, (visibleBottom - cursor.frame.height) / 2 - 1))
-		let maxOffsetY = max(0, scrollView.contentSize.height - scrollView.bounds.height + scrollView.contentInset.bottom)
 		var target = scrollView.contentOffset.y
 		if cursor.frame.maxY > visibleBottom - margin {
 			target += cursor.frame.maxY - (visibleBottom - margin)
 		} else if cursor.frame.minY < margin {
 			target -= margin - cursor.frame.minY
 		}
-		target = min(max(0, target), maxOffsetY)
+		let range = panBounds.vertical
+		target = min(max(range.lowerBound, target), range.upperBound)
 		guard target != scrollView.contentOffset.y else { return }
 		streamInput.keyboardViewportShift = 0
 		scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: target), animated: false)
@@ -1250,11 +1247,8 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 	private func stepEdgeScroll(_ dt: CGFloat) -> Bool {
 		let v = edgeScrollVelocity(at: edgeScrollPoint)
 		guard v != .zero, !CParsec.mouseInfo.mousePositionRelative else { return false }
-		let bottomInset = keyboardVisible ? keyboardHeight : 0.0
-		let maxX = max(0, scrollView.contentSize.width - scrollView.bounds.width)
-		let maxY = max(0, scrollView.contentSize.height - scrollView.bounds.height + bottomInset)
 		let off = scrollView.contentOffset
-		let next = CGPoint(x: min(max(0, off.x + v.x * dt), maxX), y: min(max(0, off.y + v.y * dt), maxY))
+		let next = panBounds.clamped(CGPoint(x: off.x + v.x * dt, y: off.y + v.y * dt))
 		guard next != off else { return false }
 		scrollView.setContentOffset(next, animated: false)
 		cursorContentPos = edgeAssisted(clampToContent(contentView.convert(edgeScrollPoint, from: view)), moving: nil)

@@ -76,7 +76,7 @@ final class KeyboardViewportTests: XCTestCase {
 
 	func testDismissalRestoresOriginalOffsetInBothOrientations() {
 		for size in [portrait, CGSize(width: 900, height: 400)] {
-			let original = CGPoint(x: 100, y: 200)
+			let original = size == portrait ? CGPoint(x: 100, y: 450) : CGPoint(x: 250, y: 200)
 			let shown = KeyboardViewport.avoiding(CGRect(x: 0, y: size.height - 250, width: size.width, height: 250),
 				viewportSize: size, contentSize: size, streamSize: desktop,
 				zoom: 2, offset: original, previousShift: 0, tapPoint: nil)
@@ -89,8 +89,14 @@ final class KeyboardViewportTests: XCTestCase {
 
 	func testManualPanWhileKeyboardOpenIsPreservedOnDismissal() {
 		let hidden = KeyboardViewport.avoiding(.null, viewportSize: portrait, contentSize: portrait,
-			streamSize: desktop, zoom: 2, offset: CGPoint(x: 100, y: 400), previousShift: 0, tapPoint: nil)
-		XCTAssertEqual(hidden.offset, CGPoint(x: 100, y: 400))
+			streamSize: desktop, zoom: 5, offset: CGPoint(x: 100, y: 1750), previousShift: 0, tapPoint: nil)
+		XCTAssertEqual(hidden.offset, CGPoint(x: 100, y: 1750))
+	}
+
+	func testDismissalRecentersDesktopThatFitsAgain() {
+		let hidden = KeyboardViewport.avoiding(.null, viewportSize: portrait, contentSize: portrait,
+			streamSize: desktop, zoom: 2, offset: CGPoint(x: 100, y: 700), previousShift: 0, tapPoint: nil)
+		XCTAssertEqual(hidden.offset, CGPoint(x: 100, y: 450))
 	}
 
 	func testDismissalClampsOnlyOffsetOutsideNormalContentBounds() {

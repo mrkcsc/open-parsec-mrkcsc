@@ -125,6 +125,63 @@ final class ZoomViewportTests: XCTestCase {
 		XCTAssertEqual(lowerRight.offset, CGPoint(x: 400, y: 800))
 	}
 
+	func testWideDesktopPansHorizontallyUntilItOutgrowsTheScreen() {
+		let desktop = CGSize(width: 1920, height: 1080)
+		let original = ZoomViewport(scale: 1, offset: .zero)
+		for direction: CGFloat in [-1, 1] {
+			let drag = CGPoint(x: direction * 2000, y: direction * 2000)
+			let zoomed = original.pinching(by: 3, from: .zero, to: drag, contentSize: size,
+				viewportSize: size, streamSize: desktop, bottomInset: 0, scaleRange: 1...5)
+			XCTAssertEqual(zoomed.offset, CGPoint(x: direction > 0 ? 0 : 800, y: 800))
+			let panned = zoomed.pinching(by: 1, from: drag, to: .zero, contentSize: size,
+				viewportSize: size, streamSize: desktop, bottomInset: 0, scaleRange: 1...5)
+			XCTAssertEqual(panned.offset, CGPoint(x: direction > 0 ? 800 : 0, y: 800))
+		}
+	}
+
+	func testMaximumZoomStopsAtDesktopEdgesAndRecentersOnZoomOut() {
+		let desktop = CGSize(width: 1920, height: 1080)
+		let zoomed = ZoomViewport(scale: 5, offset: CGPoint(x: 800, y: 1600))
+		for direction: CGFloat in [-1, 1] {
+			let drag = CGPoint(x: direction * 3000, y: direction * 3000)
+			let edge = zoomed.pinching(by: 1, from: .zero, to: drag, contentSize: size,
+				viewportSize: size, streamSize: desktop, bottomInset: 0, scaleRange: 1...5)
+			// At 5x the desktop spans y=1437.5...2562.5 in an 800-point viewport.
+			XCTAssertEqual(edge.offset.y, direction > 0 ? 1437.5 : 1762.5, accuracy: 0.001)
+			XCTAssertEqual(edge.offset.x, direction > 0 ? 0 : 1600, accuracy: 0.001)
+			let smaller = edge.pinching(by: 0.4, from: .zero, to: .zero, contentSize: size,
+				viewportSize: size, streamSize: desktop, bottomInset: 0, scaleRange: 1...5)
+			XCTAssertEqual(smaller.offset.y, 400)
+		}
+	}
+
+	func testTallDesktopExcludesSideBarsAndRespectsKeyboard() {
+		let landscape = CGSize(width: 800, height: 400)
+		let desktop = CGSize(width: 1080, height: 1920)
+		for zoom: CGFloat in [2, 5] {
+			let bounds = PanBounds(contentSize: landscape, viewportSize: landscape, streamSize: desktop,
+				scaling: .fit, zoom: zoom, bottomInset: 120)
+			XCTAssertEqual(bounds.horizontal, zoom == 2 ? 400...400 : 1437.5...1762.5)
+			XCTAssertEqual(bounds.vertical, 0...(400 * zoom - 280))
+		}
+	}
+
+	func testKeyboardOnlyUnlocksVerticalPanWhenItCoversTheDesktop() {
+		let desktop = CGSize(width: 1920, height: 1080)
+		let bounds = PanBounds(contentSize: size, viewportSize: size, streamSize: desktop,
+			scaling: .fit, zoom: 3, bottomInset: 300)
+		XCTAssertEqual(bounds.vertical, 862.5...1037.5)
+	}
+
+	func testFillAndStretchPanAcrossTheRenderedCanvas() {
+		for mode in [VideoScaling.fill, .stretch] {
+			let bounds = PanBounds(contentSize: size, viewportSize: size,
+				streamSize: CGSize(width: 1920, height: 1080), scaling: mode, zoom: 5)
+			XCTAssertEqual(bounds.horizontal, 0...1600)
+			XCTAssertEqual(bounds.vertical, 0...3200)
+		}
+	}
+
 	func testKeyboardInsetAllowsAccessToBottomOfContent() {
 		let viewport = ZoomViewport(scale: 2, offset: CGPoint(x: 0, y: 800))
 		let after = pinch(viewport, factor: 1, to: CGPoint(x: 200, y: -1000), bottomInset: 300)

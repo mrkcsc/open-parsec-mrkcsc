@@ -5,7 +5,7 @@ final class SavedViewportTests: XCTestCase {
 	private let portrait = CGSize(width: 400, height: 800)
 	private let desktop = CGSize(width: 1920, height: 1080)
 
-	private func saved(scale: CGFloat = 3, offset: CGPoint = CGPoint(x: 400, y: 850),
+	private func saved(scale: CGFloat = 4, offset: CGPoint = CGPoint(x: 400, y: 1210),
 					   keyboardShift: CGFloat = 0) throws -> SavedViewport {
 		try XCTUnwrap(SavedViewport(viewport: ZoomViewport(scale: scale, offset: offset),
 			contentSize: portrait, viewportSize: portrait, streamSize: desktop, keyboardShift: keyboardShift))
@@ -18,9 +18,9 @@ final class SavedViewportTests: XCTestCase {
 	}
 
 	func testReconnectRestoresZoomAndPanExactly() throws {
-		for offset in [CGPoint.zero, CGPoint(x: 400, y: 850), CGPoint(x: 800, y: 1600)] {
+		for offset in [CGPoint(x: 0, y: 1150), CGPoint(x: 400, y: 1210), CGPoint(x: 1200, y: 1250)] {
 			let restored = try restore(saved(offset: offset))
-			XCTAssertEqual(restored.scale, 3)
+			XCTAssertEqual(restored.scale, 4)
 			XCTAssertEqual(restored.offset.x, offset.x, accuracy: 0.0001)
 			XCTAssertEqual(restored.offset.y, offset.y, accuracy: 0.0001)
 		}
@@ -28,19 +28,19 @@ final class SavedViewportTests: XCTestCase {
 
 	func testKeyboardAvoidanceIsNotRemembered() throws {
 		let original = try saved()
-		let keyboardVisible = try saved(offset: CGPoint(x: 400, y: 1150), keyboardShift: 300)
+		let keyboardVisible = try saved(offset: CGPoint(x: 400, y: 1510), keyboardShift: 300)
 		XCTAssertEqual(original, keyboardVisible)
-		XCTAssertEqual(try restore(keyboardVisible).offset.y, 850, accuracy: 0.0001)
+		XCTAssertEqual(try restore(keyboardVisible).offset.y, 1210, accuracy: 0.0001)
 	}
 
-	func testSameDesktopPointSurvivesSwitchingBetweenFitFillAndStretch() throws {
+	func testSwitchingScalingKeepsDesktopPointWithinVisibleBounds() throws {
 		let source = CGSize(width: 800, height: 400)
 		let viewport = ZoomViewport(scale: 3, offset: CGPoint(x: 280, y: 950))
 		let saved = try XCTUnwrap(SavedViewport(viewport: viewport, contentSize: portrait,
 			viewportSize: portrait, streamSize: source, scaling: .stretch))
 		XCTAssertEqual(saved.center.x, 0.4, accuracy: 0.0001)
 		XCTAssertEqual(saved.center.y, 0.5625, accuracy: 0.0001)
-		for (mode, expected) in [(VideoScaling.fit, CGPoint(x: 280, y: 837.5)),
+		for (mode, expected) in [(VideoScaling.fit, CGPoint(x: 280, y: 800)),
 								 (.fill, CGPoint(x: 0, y: 950)), (.stretch, viewport.offset)] {
 			let restored = try XCTUnwrap(saved.restored(contentSize: portrait, viewportSize: portrait,
 				streamSize: source, scaling: mode, scaleRange: 1...5))
@@ -66,12 +66,12 @@ final class SavedViewportTests: XCTestCase {
 	}
 
 	func testManualPanningIntoKeyboardInsetIsClampedWithoutTheKeyboard() throws {
-		let restored = try restore(saved(offset: CGPoint(x: 400, y: 1900)))
-		XCTAssertEqual(restored.offset.y, 1600, accuracy: 0.0001)
+		let restored = try restore(saved(offset: CGPoint(x: 400, y: 1500)))
+		XCTAssertEqual(restored.offset.y, 1250, accuracy: 0.0001)
 	}
 
 	func testOrientationChangeKeepsTheSameRemoteDesktopCenter() throws {
-		let snapshot = try saved(offset: CGPoint(x: 550, y: 850))
+		let snapshot = try saved(offset: CGPoint(x: 550, y: 1210))
 		let landscape = CGSize(width: 800, height: 400)
 		let restored = try restore(snapshot, size: landscape)
 		let recaptured = try XCTUnwrap(SavedViewport(viewport: restored, contentSize: landscape,
@@ -85,15 +85,18 @@ final class SavedViewportTests: XCTestCase {
 		let snapshot = try saved()
 		let restored = try restore(snapshot, stream: CGSize(width: 2560, height: 1440))
 		XCTAssertEqual(restored.offset.x, 400, accuracy: 0.0001)
-		XCTAssertEqual(restored.offset.y, 850, accuracy: 0.0001)
+		XCTAssertEqual(restored.offset.y, 1210, accuracy: 0.0001)
 	}
 
 	func testLetterboxPositionIsClampedAfterOrientationChange() throws {
 		let landscape = CGSize(width: 800, height: 400)
-		for (offset, expectedY) in [(CGPoint.zero, CGFloat(0)), (CGPoint(x: 800, y: 1600), CGFloat(800))] {
-			let restored = try restore(saved(offset: offset), size: landscape)
+		for (y, expectedY) in [(-0.1, CGFloat(0)), (1.1, CGFloat(800))] {
+			let data = Data(#"{"scale":3,"center":[0.5,\#(y)]}"#.utf8)
+			let snapshot = try JSONDecoder().decode(SavedViewport.self, from: data)
+			let restored = try restore(snapshot, size: landscape)
 			XCTAssertEqual(restored.offset.y, expectedY, accuracy: 0.0001)
-			XCTAssertTrue((0...1600).contains(restored.offset.x))
+			XCTAssertEqual(restored.offset.x, 800, accuracy: 0.0001)
+			XCTAssertEqual(try restore(snapshot).offset.y, 800, accuracy: 0.0001)
 		}
 	}
 
