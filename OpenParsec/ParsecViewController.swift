@@ -857,7 +857,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 		// Sweep a ghost (an OS-dropped lift lingering as .stationary) only while another finger actively
 		// moves - a resting or just-tapped finger is never swept, so taps and held fingers stay safe.
 		var sweptGhost = false
-		if ordered.count >= 2 && !clickHoldActive && streamInput.twoFingerGesture?.mode != .zoom,
+		if ordered.count >= 2 && !clickHoldActive && !streamInput.threeFingerDidMove && streamInput.twoFingerGesture?.mode != .zoom,
 		   let newest = ordered.max(by: { $0.timestamp < $1.timestamp }) {
 			let origin = touchOrigins[newest] ?? newest.location(in: view)
 			let here = newest.location(in: view)
@@ -878,12 +878,16 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 			handleTouchCountChange(old: oldCount, new: activeTouches.count)
 		} else if oldTouches != activeTouches {
 			if activeTouches.count == 2 && !twoFingerResidual { beginTwoFinger() }
+			if activeTouches.count == 3 { beginThreeFinger() }
 		}
 		if moved { handleActiveTouchesMoved() }
 	}
 
 	private func handleTouchCountChange(old: Int, new: Int) {
 		edgeScrollActive = false
+		streamInput.threeFingerGesture = nil
+		if old == 0 { streamInput.threeFingerDidMove = false }
+		if new > 3 { streamInput.threeFingerDidMove = true }
 		if new > old { stopMomentum() }   // any new finger cancels an in-progress glide
 		if new == 0 {
 			let flingCursor = (old == 1) && isDragging && !twoFingerResidual && !clickHoldActive && !suppressSingleFingerTap
@@ -911,7 +915,15 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 			suppressSingleFingerTap = true
 			releaseClickHoldIfNeeded()   // can't keep the button held during a two-finger gesture
 			if isDragging { endCursorIfNeeded(); isDragging = false }
-			beginTwoFinger()
+			if new == 2 && old < 2 {
+				beginTwoFinger()
+			} else {
+				// Fingers left after a pan must not start a scroll or send a right click.
+				twoFingerResidual = true
+				streamInput.twoFingerGesture = nil
+				twoFingerDidMove = true
+				if new == 3 { beginThreeFinger() }
+			}
 		}
 	}
 
@@ -940,7 +952,10 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 	}
 
 	// Drop all touch state and release any held button so nothing sticks when backgrounded.
-	private func flushAllTouches() {
+	func flushAllTouches() {
+		streamInput.threeFingerGesture = nil
+		streamInput.threeFingerDidMove = true
+		twoFingerDidMove = true
 		stopMomentum()
 		releaseClickHoldIfNeeded()
 		endCursorIfNeeded()
@@ -990,6 +1005,8 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 			moveCursor(with: t)
 		} else if activeTouches.count == 2 {
 			handleTwoFinger()
+		} else if activeTouches.count == 3 {
+			handleThreeFinger()
 		}
 	}
 
@@ -1260,6 +1277,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 	}
 
 	@objc func handleThreeFinderTap(_ gestureRecognizer: UITapGestureRecognizer) {
+		guard !streamInput.threeFingerDidMove else { return }
 		setKeyboardVisible(!keyboardVisible)
 	}
 

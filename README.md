@@ -32,6 +32,7 @@ Touch modes can be set in Settings or the stream menu. Touchpad moves the cursor
 | Press and hold | Drag (Touchpad) |
 | 2-finger drag | Scroll |
 | Pinch | Zoom around the midpoint between your fingers |
+| 3-finger drag | Pan the zoomed view |
 | 3-finger tap | On-screen keyboard |
 | Swipe in from the left edge | Stream menu, when the buttons are hidden |
 

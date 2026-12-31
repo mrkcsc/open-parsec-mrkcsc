@@ -3,6 +3,8 @@ import ParsecSDK
 
 final class StreamInputState {
 	var twoFingerGesture: TwoFingerGesture?
+	var threeFingerGesture: ThreeFingerPanGesture?
+	var threeFingerDidMove = false
 }
 
 extension ParsecViewController {
@@ -15,6 +17,19 @@ extension ParsecViewController {
 		accumulatedScrollY = 0.0
 		streamInput.twoFingerGesture = TwoFingerGesture(first: activeTouches[0].location(in: view),
 			second: activeTouches[1].location(in: view))
+	}
+
+	func beginThreeFinger() {
+		guard activeTouches.count == 3 else { return }
+		streamInput.threeFingerGesture = ThreeFingerPanGesture(first: activeTouches[0].location(in: view),
+			second: activeTouches[1].location(in: view), third: activeTouches[2].location(in: view))
+	}
+
+	func handleThreeFinger() {
+		guard let update = streamInput.threeFingerGesture?.update(first: activeTouches[0].location(in: view),
+			second: activeTouches[1].location(in: view), third: activeTouches[2].location(in: view)) else { return }
+		streamInput.threeFingerDidMove = true
+		applyViewportChange(scaleFactor: 1, from: update.previousMidpoint, to: update.midpoint)
 	}
 
 	func applyViewportChange(scaleFactor: CGFloat, from previousAnchor: CGPoint, to anchor: CGPoint) {
