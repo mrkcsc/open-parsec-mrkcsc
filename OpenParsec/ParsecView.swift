@@ -107,6 +107,10 @@ struct ParsecStatusBar: View {
 
 		var pcs = ParsecClientStatus()
 		var status = CParsec.getStatusEx(&pcs)
+		if status == PARSEC_OK {
+			parsecViewController?.updateViewportStreamSize(CGSize(width: Int(pcs.decoder.0.width),
+				height: Int(pcs.decoder.0.height)))
+		}
 
 		var pipActive = false
 		if #available(iOS 15.0, *) {
@@ -602,6 +606,9 @@ struct ParsecView: View {
 		VStack(spacing: 3) {
 			ScrollView {
 				VStack(spacing: 3) {
+					Button(action: parsecViewController.resetZoom) {
+						sessionRow("Reset Zoom", "arrow.counterclockwise")
+					}
 					Button(action: disableOverlay) {
 						sessionRow("Hide Buttons", "eye.slash")
 					}
@@ -936,6 +943,7 @@ struct ParsecView: View {
 	}*/
 
 	func disconnect(isBackgroundDisconnect: Bool = false) {
+		parsecViewController.saveViewport()
 		appNote(isBackgroundDisconnect ? "[stream] disconnect in the background" : "[stream] disconnect")
 		parsecViewController.setKeyboardVisible(false)
 		if !isBackgroundDisconnect {
@@ -959,9 +967,6 @@ struct ParsecView: View {
 			CParsec.drawRate = 0
 			CParsec.renderStats = ""
 		}
-
-		parsecViewController.scrollView.zoomScale = 1.0
-		parsecViewController.scrollView.contentOffset = .zero
 
 		if let c = controller {
 			c.setView(.main)

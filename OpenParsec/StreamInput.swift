@@ -2,15 +2,83 @@ import UIKit
 import ParsecSDK
 
 final class StreamInputState {
+	let hostID: String?
+	let store = HostViewportStore()
+	var pendingViewport: SavedViewport?
+	var viewportStreamSize: CGSize?
+	var viewportHasAppeared = false
+	var preserveRestoredViewport = false
+
 	var pendingDirectPress: DispatchWorkItem?
 	var directPressActive = false
 	var directTouchWasPressed = false
 	var twoFingerGesture: TwoFingerGesture?
 	var threeFingerGesture: ThreeFingerPanGesture?
 	var threeFingerDidMove = false
+
+	init(hostID: String?) {
+		self.hostID = hostID
+		if let hostID, SettingsHandler.zoomEnabled {
+			pendingViewport = store.load(for: hostID)
+			preserveRestoredViewport = pendingViewport != nil
+		}
+	}
 }
 
 extension ParsecViewController {
+	// MARK: - Saved viewport
+
+	func prepareViewportForResize() {
+		streamInput.pendingViewport = streamInput.pendingViewport ?? currentViewport()
+	}
+
+	func updateViewportStreamSize(_ size: CGSize) {
+		guard size.width > 0, size.height > 0 else { return }
+		guard size != streamInput.viewportStreamSize || streamInput.pendingViewport != nil else { return }
+		if streamInput.pendingViewport == nil { streamInput.pendingViewport = currentViewport() }
+		streamInput.viewportStreamSize = size
+		restoreViewportIfNeeded()
+	}
+
+	private func currentViewport() -> SavedViewport? {
+		guard isViewLoaded, let viewportStreamSize = streamInput.viewportStreamSize else { return nil }
+		return SavedViewport(viewport: ZoomViewport(scale: scrollView.zoomScale, offset: scrollView.contentOffset),
+			contentSize: contentView.bounds.size,
+			viewportSize: CGSize(width: lastLaidOutWidth, height: lastLaidOutHeight),
+			streamSize: viewportStreamSize, scaling: SettingsHandler.videoScaling)
+	}
+
+	func saveViewport() {
+		guard streamInput.pendingViewport == nil, let hostID = streamInput.hostID, let viewport = currentViewport() else { return }
+		streamInput.store.save(viewport, for: hostID)
+	}
+
+	func restoreViewportIfNeeded() {
+		guard streamInput.viewportHasAppeared, let pendingViewport = streamInput.pendingViewport,
+			  let viewportStreamSize = streamInput.viewportStreamSize,
+			  let restored = pendingViewport.restored(contentSize: contentView.bounds.size,
+				viewportSize: scrollView.bounds.size, streamSize: viewportStreamSize, scaling: SettingsHandler.videoScaling,
+				scaleRange: scrollView.minimumZoomScale...scrollView.maximumZoomScale) else { return }
+		streamInput.pendingViewport = nil
+		streamInput.preserveRestoredViewport = true
+		scrollView.zoomScale = restored.scale
+		scrollView.setContentOffset(restored.offset, animated: false)
+		positionCursorOverlay()
+	}
+
+	func resetZoom() {
+		flushAllTouches()
+		streamInput.pendingViewport = nil
+		if let hostID = streamInput.hostID { streamInput.store.remove(for: hostID) }
+		UIView.animate(withDuration: 0.25, animations: {
+			self.scrollView.zoomScale = 1.0
+			self.scrollView.contentOffset = .zero
+			self.saveViewport()
+		}, completion: { _ in
+			self.positionCursorOverlay()
+		})
+	}
+
 	// MARK: - Touch input
 
 	func scheduleDirectPress() {
@@ -66,6 +134,7 @@ extension ParsecViewController {
 	}
 
 	func applyViewportChange(scaleFactor: CGFloat, from previousAnchor: CGPoint, to anchor: CGPoint) {
+		streamInput.pendingViewport = nil
 		let viewport = ZoomViewport(scale: scrollView.zoomScale, offset: scrollView.contentOffset)
 		let next = viewport.pinching(by: scaleFactor, from: previousAnchor, to: anchor,
 			contentSize: contentView.bounds.size, viewportSize: scrollView.bounds.size,

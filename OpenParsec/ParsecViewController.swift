@@ -22,7 +22,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
     var lastMouseX: Int32 = -1
     var lastMouseY: Int32 = -1
     var lastCursorHidden: Bool = false
-	let streamInput = StreamInputState()
+	let streamInput = StreamInputState(hostID: ParsecBackgroundManager.shared.lastPeerId)
 	var zoomEnabled = SettingsHandler.zoomEnabled
 	var appliedRenderScale: CGFloat = 0       // last contentScaleFactor applied (avoids redundant reallocations)
 	let maxRenderScale: CGFloat = 6.0         // cap on drawable density
@@ -205,7 +205,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 				cursorContentPos = CGPoint(x: CGFloat(currentMouseX), y: CGFloat(currentMouseY))
 				positionCursorOverlay()
 				if scrollView.zoomScale > 1.0 {
-					if hostCursorMoved && !fingerSet {
+					if hostCursorMoved && !fingerSet && !streamInput.preserveRestoredViewport {
 						keepCursorVisible()
 						positionCursorOverlay()
 					}
@@ -387,8 +387,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 		let scale = displayScale
 		guard size.width > 0, size.height > 0,
 			size.width != lastLaidOutWidth || size.height != lastLaidOutHeight || scale != lastDisplayScale else { return }
-		// Folding and window resizing can change the viewport while it is zoomed.
-		// Release input and reset the old transform before fitting the new bounds.
+		prepareViewportForResize()
 		flushAllTouches()
 		scrollView.setZoomScale(1, animated: false)
 		scrollView.contentOffset = .zero
@@ -402,6 +401,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 		updateRenderScale()
 		CParsec.setFrame(size.width, size.height, scale)
 		if SettingsHandler.preferredFramesPerSecond == 0 { applyFrameRate() }
+		restoreViewportIfNeeded()
 		positionCursorOverlay()
 		guard widthChanged else { return }
 		clearToolbarModifiers(sendToHost: true)
@@ -411,6 +411,8 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 
 	override func viewDidAppear(_ animated: Bool) {
 		super.viewDidAppear(animated)
+		streamInput.viewportHasAppeared = true
+		restoreViewportIfNeeded()
 		UIApplication.shared.isIdleTimerDisabled = true
 		applyKoreanKeyboardSetting()
 		if let parent = parent {
@@ -430,6 +432,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 
 	override func viewWillDisappear(_ animated: Bool) {
 		super.viewWillDisappear(animated)
+		saveViewport()
 		UIApplication.shared.isIdleTimerDisabled = false
 		stopHardwareKeyboard()
 		flushAllTouches()
@@ -846,6 +849,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 	// gestures never fight. No UIScrollView gesture recognizer is in the loop.
 
 	func parsecTouchesUpdated(_ touches: Set<UITouch>, moved: Bool) {
+		streamInput.preserveRestoredViewport = false
 		let oldTouches = activeTouches
 		let oldCount = activeTouches.count
 		// Rebuild from the event each time (keeping order) so a cancelled touch can't leave a stale one.
@@ -899,6 +903,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 			streamInput.twoFingerGesture = nil
 			if flingCursor { startCursorMomentum() }
 			if flingScroll { startScrollMomentum() }
+			saveViewport()
 		} else if new == 1 {
 			if old >= 2 {
 				// Leftover finger after a two-finger gesture: stay inert until full lift so it
@@ -946,6 +951,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 	}
 
 	@objc private func appWillResignActive() {
+		saveViewport()
 		flushAllTouches()
 		// Hardware key-ups are dropped while inactive, so release routed keys now.
 		if usesKeyRouter { resetKeyState() }
@@ -1347,15 +1353,10 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 	}
 
 	func setZoomEnabled(_ enabled: Bool) {
-		// Pinch is driven manually in touchOverlay; just gate it with this flag.
 		zoomEnabled = enabled
-		guard !enabled, scrollView.zoomScale > 1.0 else { return }
-		UIView.animate(withDuration: 0.25, animations: {
-			self.scrollView.zoomScale = 1.0
-			self.scrollView.contentOffset = .zero
-		}, completion: { _ in
-			self.positionCursorOverlay()
-		})
+		if !enabled && (scrollView.zoomScale > 1 || streamInput.pendingViewport != nil) {
+			resetZoom()
+		}
 	}
 
 }

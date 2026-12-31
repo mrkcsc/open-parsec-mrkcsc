@@ -126,6 +126,7 @@
 "Background Audio" = "백그라운드 오디오";
 "Start Muted" = "음소거 상태로 시작";
 "Tap to click" = "탭하여 클릭";
+"Reset Zoom" = "확대/축소 초기화";
 "Sync Clipboard" = "클립보드 동기화";
 "Developer" = "개발자";
 "Auto Reconnect" = "자동 재연결";
