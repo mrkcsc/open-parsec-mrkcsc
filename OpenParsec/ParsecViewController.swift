@@ -450,7 +450,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 
 	private var repeatTimer: Timer?
 	private var repeatKeyCode: Int = -1
-	private var optCmdRemapActive = false
+	private(set) var optCmdRemapActive = false
 	private var altKeyHeld = false
 
 	// Korean mode and the Caps Lock layer both read physical keys through the router.
@@ -486,6 +486,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 				guard let self = self, UIApplication.shared.applicationState == .active,
 					ParsecBackgroundManager.shared.hasActiveConnection, !pressed || !self.keysPaused else { return }
 				self.lastHardwareKeyTime = ProcessInfo.processInfo.systemUptime
+				self.trackModifier(UIKeyboardHIDUsage(rawValue: Int(key.rawValue)), pressed: pressed)
 				self.handleKoreanKey(code: Int(key.rawValue), pressed: pressed)
 			}
 		}
@@ -524,6 +525,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 	}
 
 	override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+		for press in presses { trackModifier(press.key?.keyCode, pressed: true) }
 		if usesKeyRouter {
 			guard hardwareKeyboard?.keyboardInput == nil else { return }
 			// UIKit fallback: process modifiers first if several keys arrive together.
@@ -565,6 +567,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 	}
 
 	override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+		for press in presses { trackModifier(press.key?.keyCode, pressed: false) }
 		if usesKeyRouter {
 			guard hardwareKeyboard?.keyboardInput == nil else { return }
 			for press in presses {
@@ -635,6 +638,8 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 	}
 
 	func resetKeyState() {
+		streamInput.physicalControlKeys.removeAll()
+		streamInput.physicalCommandKeys.removeAll()
 		for event in koreanKeyboard.reset() {
 			CParsec.sendKeyboardMessage(keyCode: UInt32(event.code), pressed: false)
 		}
@@ -1525,7 +1530,7 @@ extension ParsecViewController: UIKeyInput, UITextInputTraits {
 		}
 	}
 
-	private func toolbarButtons(in view: UIView) -> [KeyboardButton] {
+	func toolbarButtons(in view: UIView) -> [KeyboardButton] {
 		let own = (view as? KeyboardButton).map { [$0] } ?? []
 		return own + view.subviews.flatMap { toolbarButtons(in: $0) }
 	}

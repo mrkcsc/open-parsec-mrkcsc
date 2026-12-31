@@ -62,8 +62,10 @@ class SharedModel: ObservableObject {
 	@Published var output = "none"
 	@Published var displayConfigs: [ParsecDisplayConfig] = []
 	@Published var isBlocked = false
+	@Published var hostOperatingSystem: ParsecHostOS = .unknown
 
 	func reset() {
+		hostOperatingSystem = .unknown
 		resolutionX = 0
 		resolutionY = 0
 		bitrate = 0

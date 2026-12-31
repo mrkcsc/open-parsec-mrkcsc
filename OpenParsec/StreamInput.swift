@@ -22,6 +22,8 @@ final class StreamInputState {
 	var lastTapContentPoint: CGPoint?
 	var autoKeyboardTimer: Timer?
 	var autoKeyboardTrigger = AutoKeyboardTrigger()
+	var physicalControlKeys = Set<UIKeyboardHIDUsage>()
+	var physicalCommandKeys = Set<UIKeyboardHIDUsage>()
 
 	init(hostID: String?) {
 		self.hostID = hostID
@@ -336,5 +338,47 @@ extension ParsecViewController {
 			positionCursorOverlay()
 		}
 		touchController.onTap(typeOfTap: button, location: contentLocation)
+	}
+
+	// MARK: - Host shortcuts
+
+	func trackModifier(_ key: UIKeyboardHIDUsage?, pressed: Bool) {
+		if pressed { streamInput.preserveRestoredViewport = false }
+		guard let key else { return }
+		switch key {
+		case .keyboardLeftControl, .keyboardRightControl:
+			if pressed { streamInput.physicalControlKeys.insert(key) } else { streamInput.physicalControlKeys.remove(key) }
+		case .keyboardLeftGUI, .keyboardRightGUI:
+			if pressed { streamInput.physicalCommandKeys.insert(key) } else { streamInput.physicalCommandKeys.remove(key) }
+		default:
+			break
+		}
+	}
+
+	func showWindowOverview() {
+		guard UIApplication.shared.applicationState == .active,
+			  ParsecBackgroundManager.shared.hasActiveConnection,
+			  !ParsecBackgroundManager.shared.isMarkedForReconnect,
+			  !DataManager.model.isBlocked, CParsec.getStatus() == PARSEC_OK else { return }
+		switch DataManager.model.hostOperatingSystem {
+		case .windows: sendShortcut(KEY_TAB, usesGUI: true)
+		case .macOS: sendShortcut(KEY_UP, usesGUI: false)
+		case .unknown: break
+		}
+	}
+
+	func sendShortcut(_ key: ParsecKeycode, usesGUI: Bool) {
+		cancelAutoKeyboard()
+		let modifier = usesGUI ? KEY_LGUI : KEY_LCTRL
+		let name = usesGUI ? "LGUI" : "CONTROL"
+		let toolbarHeld = keyboardAccessoriesView.map {
+			toolbarButtons(in: $0).contains { $0.keyText == name && $0.isOn }
+		} ?? false
+		let physicallyHeld = usesGUI ? (!streamInput.physicalCommandKeys.isEmpty || optCmdRemapActive) : !streamInput.physicalControlKeys.isEmpty
+		let pressModifier = !toolbarHeld && !physicallyHeld
+		if pressModifier { CParsec.sendKeyboardMessage(keyCode: modifier.rawValue, pressed: true) }
+		CParsec.sendKeyboardMessage(keyCode: key.rawValue, pressed: true)
+		CParsec.sendKeyboardMessage(keyCode: key.rawValue, pressed: false)
+		if pressModifier { CParsec.sendKeyboardMessage(keyCode: modifier.rawValue, pressed: false) }
 	}
 }

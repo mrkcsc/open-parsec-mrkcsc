@@ -271,6 +271,7 @@ class ParsecSDKBridge: ParsecService {
 	}
 
 	func connect(_ peerID: String) -> ParsecStatus {
+		DataManager.model.hostOperatingSystem = .unknown
 		var decoders = [ParsecDecoder](repeating: ParsecDecoder(), count: 8)
 		let count = Int(ParsecGetDecoders(&decoders, UInt32(decoders.count)))
 		let list = decoders.prefix(count).map { d -> String in
@@ -442,7 +443,7 @@ class ParsecSDKBridge: ParsecService {
 	var mousePositionRelative = false
 
 	@discardableResult
-	func pollEvent(timeout: UInt32 = 16, sawCursor: inout Bool) -> Bool { // timeout in ms, 16 == 60 FPS, 8 == 120 FPS, etc.
+	func pollEvent(timeout: UInt32 = 16, generation: Int, sawCursor: inout Bool) -> Bool { // timeout in ms, 16 == 60 FPS, 8 == 120 FPS, etc.
 		var e: ParsecClientEvent!
 		var _event = ParsecClientEvent()
 		var pollSuccess = false
@@ -457,7 +458,7 @@ class ParsecSDKBridge: ParsecService {
 		if e.type == CLIENT_EVENT_CURSOR {
 			handleCursorEvent(event: e.cursor, parsec: parsec, sawCursor: &sawCursor)
 		} else if e.type == CLIENT_EVENT_USER_DATA {
-			handleUserDataEvent(event: e.userData, parsec: parsec)
+			handleUserDataEvent(event: e.userData, parsec: parsec, generation: generation)
 		} else if e.type == CLIENT_EVENT_STREAM {
 			os_log("%{public}@", log: sdkLog, "[stream] s=\(e.stream.stream) status=\(e.stream.status.rawValue)")
 		} else if e.type == CLIENT_EVENT_BLOCKED {
@@ -468,7 +469,7 @@ class ParsecSDKBridge: ParsecService {
 		return false
 	}
 
-	func handleUserDataEvent(event: ParsecClientUserDataEvent, parsec: OpaquePointer?) {
+	func handleUserDataEvent(event: ParsecClientUserDataEvent, parsec: OpaquePointer?, generation: Int) {
 
 		let pointer = ParsecGetBuffer(parsec, event.key)
 		if pointer == nil {
@@ -483,7 +484,9 @@ class ParsecSDKBridge: ParsecService {
 				let config = try decoder.decode(ParsecUserDataVideoConfig.self, from: Data(bytesNoCopy: pointer!, count: strlen(pointer!), deallocator: .none))
 				let videoConfig = config.video.first
 				DispatchQueue.main.async {
+					guard self.pollGeneration == generation, CParsec.parsecImpl === self else { return }
 					if let cfg = videoConfig {
+						DataManager.model.hostOperatingSystem = cfg.operatingSystem
 						DataManager.model.resolutionX = cfg.resolutionX
 						DataManager.model.resolutionY = cfg.resolutionY
 						DataManager.model.bitrate = cfg.encoderMaxBitrate
@@ -513,6 +516,7 @@ class ParsecSDKBridge: ParsecService {
 				let decoder = JSONDecoder()
 				let config = try decoder.decode(Array<ParsecDisplayConfig>.self, from: Data(bytesNoCopy: pointer!, count: strlen(pointer!), deallocator: .none))
 				DispatchQueue.main.async {
+					guard self.pollGeneration == generation, CParsec.parsecImpl === self else { return }
 					DataManager.model.displayConfigs = config
 				}
 			} catch {
@@ -875,7 +879,7 @@ class ParsecSDKBridge: ParsecService {
 		let event = DispatchWorkItem { [weak self] in
 			var sawCursor = false
 			while let self = self, self.pollGeneration == generation {
-				if self.pollEvent(sawCursor: &sawCursor) {
+				if self.pollEvent(generation: generation, sawCursor: &sawCursor) {
 					usleep(50_000)
 				}
 			}

@@ -1,14 +1,19 @@
 import SwiftUI
 
 extension ParsecView {
+	private var hostControlsEnabled: Bool {
+		!isReconnecting && !connectionLost && !waitingForNetwork && !dataModel.isBlocked
+	}
+
 	private var controlBar: some View {
 		StreamControlBar(showMenu: showMenu, showKeyboard: showKeyboard,
 			menuButtonVisible: !hideOverlay, keyboardButtonVisible: !hideKeyboardButton,
-			koreanKeyboard: koreanKeyboard,
+			koreanKeyboard: koreanKeyboard, windowOverviewEnabled: hostControlsEnabled && dataModel.hostOperatingSystem != .unknown,
+			windowOverviewLabel: dataModel.hostOperatingSystem.windowOverviewLabel,
 			onMenu: {
 				showMenu.toggle()
 				if showMenu { ParsecView.getHostUserData() }
-			}, onKeyboard: toggleKeyboard,
+			}, onKeyboard: toggleKeyboard, onWindowOverview: parsecViewController.showWindowOverview,
 			onKoreanInput: parsecViewController.toggleKoreanInput)
 	}
 
@@ -40,8 +45,11 @@ struct StreamControlBar: View {
 	let menuButtonVisible: Bool
 	let keyboardButtonVisible: Bool
 	let koreanKeyboard: Bool
+	let windowOverviewEnabled: Bool
+	let windowOverviewLabel: String
 	let onMenu: () -> Void
 	let onKeyboard: () -> Void
+	let onWindowOverview: () -> Void
 	let onKoreanInput: () -> Void
 
 	var body: some View {
@@ -55,6 +63,9 @@ struct StreamControlBar: View {
 					isActive: showKeyboard, action: onKeyboard)
 			}
 			if menuButtonVisible {
+				control("rectangle.3.group", label: windowOverviewLabel, action: onWindowOverview)
+					.disabled(!windowOverviewEnabled)
+					.opacity(windowOverviewEnabled ? 1 : 0.4)
 				if koreanKeyboard {
 					Button("한/영", action: onKoreanInput)
 						.font(.system(size: 16, weight: .semibold))

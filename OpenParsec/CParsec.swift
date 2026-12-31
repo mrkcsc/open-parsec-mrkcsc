@@ -130,7 +130,7 @@ struct MouseInfo {
 	var mousePositionRelative = false
 }
 
-protocol ParsecService {
+protocol ParsecService: AnyObject {
 	var clientWidth: Float { get }
 	var clientHeight: Float { get }
 	var hostWidth: Float { get }

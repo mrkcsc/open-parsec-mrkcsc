@@ -132,6 +132,8 @@
 "Close session menu" = "세션 메뉴 닫기";
 "Show keyboard" = "키보드 표시";
 "Hide keyboard" = "키보드 숨기기";
+"Show windows" = "열린 창 보기";
+"Task View" = "작업 보기";
 "Sync Clipboard" = "클립보드 동기화";
 "Developer" = "개발자";
 "Auto Reconnect" = "자동 재연결";

@@ -10,6 +10,6 @@ Choose **Tap to click** in the session menu or Settings to click directly under 
 
 ## Session controls
 
-The toolbar opens the session menu and toggles the keyboard.
+The toolbar opens the session menu, toggles the keyboard and shows the host's open windows. The window button becomes available when the host reports its operating system. It opens Mission Control on Mac and Task View on Windows.
 
 Tap with three fingers to toggle the keyboard. **Auto Keyboard** can also open it after a tap over a text cursor. Selectable text can trigger it, and custom cursors may go undetected. The view moves only when the keyboard would cover the tapped spot or, without a recent tap, part of the stream.
