@@ -23,6 +23,9 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
     var lastMouseY: Int32 = -1
     var lastCursorHidden: Bool = false
 	let streamInput = StreamInputState(hostID: ParsecBackgroundManager.shared.lastPeerId)
+	lazy var clipboard = StreamClipboardController(service: CParsec.parsecImpl) { [weak self] key, command in
+		self?.sendShortcut(key, usesGUI: command)
+	}
 	var zoomEnabled = SettingsHandler.zoomEnabled
 	var appliedRenderScale: CGFloat = 0       // last contentScaleFactor applied (avoids redundant reallocations)
 	let maxRenderScale: CGFloat = 6.0         // cap on drawable density
@@ -413,6 +416,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 		super.viewDidAppear(animated)
 		streamInput.viewportHasAppeared = true
 		restoreViewportIfNeeded()
+		ClipboardSync.shared.receiver = clipboard
 		UIApplication.shared.isIdleTimerDisabled = true
 		applyKoreanKeyboardSetting()
 		if let parent = parent {
@@ -433,10 +437,13 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 	override func viewWillDisappear(_ animated: Bool) {
 		super.viewWillDisappear(animated)
 		saveViewport()
+		if ClipboardSync.shared.receiver === clipboard {
+			ClipboardSync.shared.receiver = nil
+			ClipboardSync.shared.stop()
+		}
 		UIApplication.shared.isIdleTimerDisabled = false
 		stopHardwareKeyboard()
 		flushAllTouches()
-		ClipboardSync.shared.stop()
 		if let parent = parent {
 			parent.setChildForHomeIndicatorAutoHidden(nil)
 			parent.setChildViewControllerForPointerLock(nil)
@@ -1416,6 +1423,7 @@ extension ParsecViewController: UIKeyInput, UITextInputTraits {
 		buttonStackView.alignment = .center
 		buttonStackView.spacing = 8
 		buttonStackView.translatesAutoresizingMaskIntoConstraints = false
+		clipboard.addButtons(to: buttonStackView)
 
 		let shiftBarButton = createKeyboardButton(displayText: "⇧", keyText: "SHIFT", isToggleable: true)
 		let windowsBarButton = createKeyboardButton(displayText: "⌘", keyText: "LGUI", isToggleable: true)

@@ -2,7 +2,7 @@
 
 OpenParsec is a simple, open-source Parsec client for iOS/iPadOS written in Swift using the SwiftUI framework and the Parsec SDK. This project is not affiliated with Parsec.
 
-This fork adds [iPhone touch controls](FORK.md). Build from source to use them. The downloads below come from [upstream](https://github.com/NearFrame/OpenParsec).
+This fork adds [iPhone gestures, saved zoom, keyboard controls and copy and paste](FORK.md). Build from source to use them. The downloads below come from [upstream](https://github.com/NearFrame/OpenParsec).
 
 ## Downloads
 <p>

@@ -526,7 +526,7 @@ struct ParsecView: View {
 		VStack(spacing: 3) {
 			ScrollView {
 				VStack(spacing: 3) {
-					touchRows
+					touchAndClipboardRows
 					Button(action: disableOverlay) {
 						sessionRow("Hide Buttons", "eye.slash")
 					}

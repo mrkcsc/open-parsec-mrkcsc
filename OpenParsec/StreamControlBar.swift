@@ -29,7 +29,9 @@ extension ParsecView {
 		}
 	}
 
-	@ViewBuilder var touchRows: some View {
+	@ViewBuilder var touchAndClipboardRows: some View {
+		StreamClipboardControls(clipboard: parsecViewController.clipboard, enabled: hostControlsEnabled)
+			.foregroundColor(.white)
 		Button(action: parsecViewController.resetZoom) {
 			sessionRow("Reset Zoom", "arrow.counterclockwise")
 		}

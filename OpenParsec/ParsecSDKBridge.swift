@@ -195,6 +195,7 @@ class ParsecSDKBridge: ParsecService {
 	public var pngCursor: Bool = false
 	private let generationLock = NSLock()
 	private var currentGeneration = 0
+	var connectionGeneration: Int { pollGeneration }
 	private var pollGeneration: Int {
 		get {
 			generationLock.lock()
@@ -477,7 +478,14 @@ class ParsecSDKBridge: ParsecService {
 		}
 		switch event.id {
 		case ParsecUserDataType.clipboard.rawValue:
-			ClipboardSync.shared.receive(String(cString: pointer!.assumingMemoryBound(to: CChar.self)))
+			let length = strnlen(pointer!, ClipboardText.maximumBytes + 1)
+			if length <= ClipboardText.maximumBytes,
+			   let text = ClipboardText.decode(Data(bytes: pointer!, count: length)) {
+				DispatchQueue.main.async { [weak self] in
+					guard let self, self.pollGeneration == generation, CParsec.parsecImpl === self else { return }
+					ClipboardSync.shared.receive(text)
+				}
+			}
 		case 11:
 			do {
 				let decoder = JSONDecoder()
@@ -889,12 +897,13 @@ class ParsecSDKBridge: ParsecService {
 		DispatchQueue.global().async(execute: event)
 	}
 
-	func sendUserData(type: ParsecUserDataType, message: Data) {
+	@discardableResult
+	func sendUserData(type: ParsecUserDataType, message: Data) -> ParsecStatus {
         var nullTerminatedMessage = message
         nullTerminatedMessage.append(0)
-		nullTerminatedMessage.withUnsafeBytes { ptr in
+		return nullTerminatedMessage.withUnsafeBytes { ptr in
 			let ptr2 = ptr.baseAddress?.assumingMemoryBound(to: CChar.self)
-			ParsecClientSendUserData(_parsec, type.rawValue, ptr2)
+			return ParsecClientSendUserData(_parsec, type.rawValue, ptr2)
 		}
 	}
 

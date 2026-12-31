@@ -131,6 +131,7 @@ struct MouseInfo {
 }
 
 protocol ParsecService: AnyObject {
+	var connectionGeneration: Int { get }
 	var clientWidth: Float { get }
 	var clientHeight: Float { get }
 	var hostWidth: Float { get }
@@ -161,7 +162,8 @@ protocol ParsecService: AnyObject {
 	func sendGameControllerStateMessage(controllerId: UInt32, buttons: UInt16, thumbLX: Int16, thumbLY: Int16, thumbRX: Int16, thumbRY: Int16, leftTrigger: UInt8, rightTrigger: UInt8)
 	func sendGameControllerUnplugMessage(controllerId: UInt32)
 	func sendWheelMsg(x: Int32, y: Int32)
-	func sendUserData(type: ParsecUserDataType, message: Data)
+	@discardableResult
+	func sendUserData(type: ParsecUserDataType, message: Data) -> ParsecStatus
 	func sendReleaseMessage()
 	func reconnect(_ peerID: String) -> ParsecStatus
 	func pause(video: Bool, audio: Bool) -> ParsecStatus

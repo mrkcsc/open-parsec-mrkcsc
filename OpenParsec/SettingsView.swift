@@ -222,7 +222,7 @@ struct SettingsView: View {
 									Toggle("", isOn: $settings.startMuted)
 										.frame(width: 80)
 								}
-								CatItem("Sync Clipboard") {
+								CatItem("Auto-send Clipboard") {
 									Toggle("", isOn: $settings.clipboardSync)
 										.frame(width: 80)
 								}
