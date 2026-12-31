@@ -59,7 +59,7 @@ struct SettingsView: View {
 									MultiPicker(selection: $settings.cursorMode, options:
 									[
 										Choice("Touchpad", CursorMode.touchpad),
-										Choice("Direct", CursorMode.direct)
+										Choice("Tap to click", CursorMode.direct)
 									])
 								}
 								CatItem("Right Click") {
@@ -92,6 +92,10 @@ struct SettingsView: View {
 							}
 							CatTitle("Keyboard")
 							CatList {
+								CatItem("Auto Keyboard") {
+									Toggle("", isOn: $settings.autoKeyboard)
+										.frame(width: 80)
+								}
 								CatItem("Show Keyboard Button") {
 									Toggle("", isOn: $settings.showKeyboardButton)
 										.frame(width: 80)
@@ -218,7 +222,7 @@ struct SettingsView: View {
 									Toggle("", isOn: $settings.startMuted)
 										.frame(width: 80)
 								}
-								CatItem("Sync Clipboard") {
+								CatItem("Auto-send Clipboard") {
 									Toggle("", isOn: $settings.clipboardSync)
 										.frame(width: 80)
 								}

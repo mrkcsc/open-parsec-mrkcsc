@@ -36,27 +36,9 @@ struct ParsecStatusBar: View {
 	}
 
 	var body: some View {
-		// Overlay elements
 		if showMenu || SettingsHandler.alwaysShowStatus {
-			VStack {
-				Text(metricInfo)
-					.frame(minWidth: 200, maxWidth: .infinity, maxHeight: 20)
-					.multilineTextAlignment(.leading)
-					.font(.system(size: 10))
-					.lineSpacing(20)
-					.lineLimit(nil)
-				if !renderInfo.isEmpty {
-					Text(renderInfo)
-						.frame(minWidth: 200, maxWidth: .infinity, maxHeight: 20)
-						.font(.system(size: 10))
-				}
-			}
-			.background(Rectangle().fill(Color("BackgroundPrompt").opacity(0.75)))
-			.foregroundColor(Color("Foreground"))
-			.frame(maxHeight: .infinity, alignment: .top)
-			.zIndex(1)
-			.edgesIgnoringSafeArea(.all)
-
+			StreamStatsPanel(info: metricInfo, renderInfo: renderInfo)
+				.allowsHitTesting(false)
 		}
 		EmptyView()
 			.onReceive(timer) { _ in
@@ -107,6 +89,10 @@ struct ParsecStatusBar: View {
 
 		var pcs = ParsecClientStatus()
 		var status = CParsec.getStatusEx(&pcs)
+		if status == PARSEC_OK {
+			parsecViewController?.updateViewportStreamSize(CGSize(width: Int(pcs.decoder.0.width),
+				height: Int(pcs.decoder.0.height)))
+		}
 
 		var pipActive = false
 		if #available(iOS 15.0, *) {
@@ -261,7 +247,7 @@ struct ParsecStatusBar: View {
 				ParsecView.getHostUserData()
 				// SDK forgets stream dims on reconnect, re-send them so the frame fills not corners
 				if let vc = parsecViewController {
-					CParsec.setFrame(vc.view.bounds.width, vc.view.bounds.height, UIScreen.main.scale)
+					CParsec.setFrame(vc.view.bounds.width, vc.view.bounds.height, vc.displayScale)
 				}
 			}
 			if CParsec.runningRenderer != .metal || CACurrentMediaTime() - liveSince! > 6 {
@@ -380,10 +366,9 @@ struct ParsecView: View {
 		ZStack {
 
 			UIViewControllerWrapper(self.parsecViewController)
+				.ignoresSafeArea()
 				.zIndex(1)
 				.prefersPersistentSystemOverlaysHidden()
-
-			ParsecStatusBar(showMenu: $showMenu, showDCAlert: $showDCAlert, DCAlertText: $DCAlertText, parsecViewController: parsecViewController, isReconnecting: $isReconnecting, connectionLost: $connectionLost, waitingForNetwork: $waitingForNetwork, waitingForStream: $waitingForStream, onSilentDisconnect: { disconnect() })
 
 			if isReconnecting || connectionLost || waitingForNetwork {
 				VStack(spacing: 12) {
@@ -454,80 +439,13 @@ struct ParsecView: View {
 					.zIndex(3)
 			}
 
-			HStack(alignment: .top, spacing: 0) {
-				VStack {
-					if !hideOverlay {
-						HStack {
-							Button(action: {
-								if showMenu {
-									showMenu = false
-								} else {
-									showMenu = true
-									ParsecView.getHostUserData()
-								}
-							}) {
-								Image("IconTransparent")
-									.resizable()
-									.aspectRatio(contentMode: .fit)
-									.frame(width: 48, height: 48)
-									.background(Rectangle().fill(Color("BackgroundPrompt").opacity(showMenu ? 0.75 : 1)))
-									.cornerRadius(8)
-									.opacity(showMenu ? 1 : 0.25)
-							}
-							.padding()
-							.edgesIgnoringSafeArea(.all)
-							Spacer()
-						}
-					}
-					if !hideKeyboardButton {
-						HStack {
-							Button(action: toggleKeyboard) {
-								Image(systemName: "keyboard")
-									.resizable()
-									.aspectRatio(contentMode: .fit)
-									.frame(width: 32, height: 32)
-									.foregroundColor(Color("Foreground"))
-									.padding(8)
-									.background(Rectangle().fill(Color("BackgroundPrompt").opacity(showKeyboard ? 0.75 : 0.5)))
-									.cornerRadius(8)
-							}
-							.padding(.leading)
-							.edgesIgnoringSafeArea(.all)
-							Spacer()
-						}
-					}
-					if koreanKeyboard && !hideOverlay {
-						HStack {
-							Button(action: { parsecViewController.toggleKoreanInput() }) {
-								Text("한/영")
-									.font(.system(size: 16, weight: .semibold))
-									.foregroundColor(Color("Foreground"))
-									.padding(10)
-									.background(Rectangle().fill(Color("BackgroundPrompt").opacity(0.5)))
-									.cornerRadius(8)
-							}
-							.accessibilityLabel("Toggle Korean input on Windows")
-							.padding(.leading)
-							.edgesIgnoringSafeArea(.all)
-							Spacer()
-						}
-					}
-					if showMenu && verticalSizeClass != .compact {
-						HStack {
-							menuPanel
-							Spacer()
-						}
-						.layoutPriority(1)
-					}
-					Spacer()
-				}
-				.fixedSize(horizontal: showMenu && verticalSizeClass == .compact, vertical: false)
-				if showMenu && verticalSizeClass == .compact {
-					menuPanel
-						.padding(.top)
-					Spacer()
-				}
+			VStack(alignment: .leading, spacing: 8) {
+				sessionControls
+				Spacer(minLength: 0)
+				ParsecStatusBar(showMenu: $showMenu, showDCAlert: $showDCAlert, DCAlertText: $DCAlertText, parsecViewController: parsecViewController, isReconnecting: $isReconnecting, connectionLost: $connectionLost, waitingForNetwork: $waitingForNetwork, waitingForStream: $waitingForStream, onSilentDisconnect: { disconnect() })
 			}
+			.padding(12)
+			.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 			.zIndex(2)
 		}
 		.statusBarHidden(SettingsHandler.hideStatusBar)
@@ -551,6 +469,12 @@ struct ParsecView: View {
 				  }),
 				  secondaryButton: .cancel(Text("Close"), action: {disconnect()}))
 		}
+		.onChange(of: showMenu) { open in
+			if open && showKeyboard { parsecViewController.setKeyboardVisible(false) }
+		}
+		.onChange(of: showKeyboard) { visible in
+			if visible { showMenu = false }
+		}
 		.onChange(of: showSettings) { open in
 			parsecViewController.keysPaused = open
 			if !open { applyStreamSettings() }
@@ -573,14 +497,14 @@ struct ParsecView: View {
 			}
 			disconnect(isBackgroundDisconnect: true)
 		}
-		.edgesIgnoringSafeArea(.all)
+		.ignoresSafeArea(.keyboard)
 		.overlay(SettingsView(visible: $showSettings))
 
 	}
 
 	private var menuRowHeight: CGFloat { verticalSizeClass == .compact ? 35 : 44 }
 
-	private func sessionRow(_ title: LocalizedStringKey, _ icon: String, _ value: String? = nil, picker: Bool = false) -> some View {
+	func sessionRow(_ title: LocalizedStringKey, _ icon: String, _ value: String? = nil, picker: Bool = false) -> some View {
 		HStack(spacing: 10) {
 			Image(systemName: icon).frame(width: 22).foregroundColor(.streamAccent)
 			Text(title).foregroundColor(.white).multilineTextAlignment(.leading)
@@ -602,6 +526,7 @@ struct ParsecView: View {
 		VStack(spacing: 3) {
 			ScrollView {
 				VStack(spacing: 3) {
+					touchAndClipboardRows
 					Button(action: disableOverlay) {
 						sessionRow("Hide Buttons", "eye.slash")
 					}
@@ -669,7 +594,7 @@ struct ParsecView: View {
 						sessionRow("Pinch to Zoom", "arrow.up.left.and.arrow.down.right", localizedString(zoomEnabled ? "ON" : "OFF"))
 					}
 					Button(action: toggleTouchMode) {
-						sessionRow("Touch Mode", "hand.tap", localizedString(settingsStore.cursorMode == .direct ? "Direct" : "Touchpad"))
+						sessionRow("Touch Mode", "hand.tap", localizedString(settingsStore.cursorMode == .direct ? "Tap to click" : "Touchpad"))
 					}
 					Button(action: openSettings) {
 						sessionRow("Settings", "gearshape")
@@ -696,7 +621,6 @@ struct ParsecView: View {
 		.clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
 		.overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.14)))
 		.shadow(color: .black.opacity(0.32), radius: 14, y: 6)
-		.padding(.horizontal)
 	}
 
 	var overlayTitle: String {
@@ -769,8 +693,8 @@ struct ParsecView: View {
 
 		DataManager.model.constantFps = SettingsHandler.constantFps
 
-		let screenSize: CGSize = self.parsecViewController.view.frame.size
-		let scaleFactor = UIScreen.main.nativeScale
+		let screenSize = parsecViewController.view.bounds.size
+		let scaleFactor = parsecViewController.displayScale
 		ParsecResolution.updateClientResolution(width: Int(screenSize.width * scaleFactor), height: Int(screenSize.height * scaleFactor))
 
 		ParsecView.getHostUserData()
@@ -936,6 +860,7 @@ struct ParsecView: View {
 	}*/
 
 	func disconnect(isBackgroundDisconnect: Bool = false) {
+		parsecViewController.saveViewport()
 		appNote(isBackgroundDisconnect ? "[stream] disconnect in the background" : "[stream] disconnect")
 		parsecViewController.setKeyboardVisible(false)
 		if !isBackgroundDisconnect {
@@ -959,9 +884,6 @@ struct ParsecView: View {
 			CParsec.drawRate = 0
 			CParsec.renderStats = ""
 		}
-
-		parsecViewController.scrollView.zoomScale = 1.0
-		parsecViewController.scrollView.contentOffset = .zero
 
 		if let c = controller {
 			c.setView(.main)
@@ -1014,7 +936,7 @@ struct ParsecView: View {
 
 	func toggleTouchMode() {
 		DispatchQueue.main.async {
-			SettingsHandler.cursorMode = SettingsHandler.cursorMode == .direct ? .touchpad : .direct
+			parsecViewController.setCursorMode(SettingsHandler.cursorMode == .direct ? .touchpad : .direct)
 			parsecViewController.updatePanHandle()
 		}
 	}
@@ -1045,7 +967,7 @@ private extension View {
 	}
 }
 
-private extension Color {
+extension Color {
 	static let streamAccent = Color(red: 0.82, green: 0.63, blue: 1)
 	static let streamInk = Color(red: 0.052, green: 0.038, blue: 0.10)
 	static let streamSurface = Color(red: 0.122, green: 0.094, blue: 0.20)

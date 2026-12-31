@@ -29,32 +29,10 @@ extension String {
 	}
 }
 
-struct PictureRect {
-	let x: Float
-	let y: Float
-	let sx: Float
-	let sy: Float
-}
-
 class CursorPositionHelper {
 	static func picture() -> PictureRect {
-		let xh = CParsec.hostWidth
-		let yh = CParsec.hostHeight
-		let xc = CParsec.clientWidth
-		let yc = CParsec.clientHeight
-		var sx = xc / xh
-		var sy = yc / yh
-		switch SettingsHandler.videoScaling {
-		case .fit:
-			sx = min(sx, sy)
-			sy = sx
-		case .fill:
-			sx = max(sx, sy)
-			sy = sx
-		case .stretch:
-			break
-		}
-		return PictureRect(x: (xc - xh * sx) / 2, y: (yc - yh * sy) / 2, sx: sx, sy: sy)
+		SettingsHandler.videoScaling.picture(hostWidth: CParsec.hostWidth, hostHeight: CParsec.hostHeight,
+			clientWidth: CParsec.clientWidth, clientHeight: CParsec.clientHeight)
 	}
 
 	static func toHost(_ xp: Int, _ yp: Int) -> (Int, Int) {
@@ -84,8 +62,10 @@ class SharedModel: ObservableObject {
 	@Published var output = "none"
 	@Published var displayConfigs: [ParsecDisplayConfig] = []
 	@Published var isBlocked = false
+	@Published var hostOperatingSystem: ParsecHostOS = .unknown
 
 	func reset() {
+		hostOperatingSystem = .unknown
 		resolutionX = 0
 		resolutionY = 0
 		bitrate = 0

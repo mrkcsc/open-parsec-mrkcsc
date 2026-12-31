@@ -2,6 +2,8 @@
 
 OpenParsec is a simple, open-source Parsec client for iOS/iPadOS written in Swift using the SwiftUI framework and the Parsec SDK. This project is not affiliated with Parsec.
 
+This fork adds [iPhone gestures, saved zoom, keyboard controls and copy and paste](FORK.md). Build from source to use them. The downloads below come from [upstream](https://github.com/NearFrame/OpenParsec).
+
 ## Downloads
 <p>
 <a href="https://stikstore.app/altdirect/?url=https://github.com/hugeBlack/OpenParsec/releases/download/nightly/altstore.json" target="_blank">
@@ -16,12 +18,12 @@ These are nightly builds from main. Tagged versions are on the [Releases](https:
 
 The .ipa works with AltStore, SideStore, LiveContainer and TrollStore. LiveContainer does not check sources for new builds. For updates, tap install in the source and replace the existing app to get the newest build.
 
-OpenParsec is built against iOS 14 and later.
+OpenParsec supports iOS 15 and later.
 
 OpenParsec will never support App Store distribution as it bundles the Parsec SDK, which can't be redistributed under App Store policies.
 
 ## Touch Control
-Touch modes can be set in Settings or the stream menu. Touchpad moves the cursor like a laptop trackpad, Direct clicks where the finger lands.
+Choose a touch mode in Settings or the stream menu. **Touchpad** moves the cursor like a laptop trackpad. With **Tap to click**, the cursor moves to the spot you tap and clicks there.
 
 | Gesture | Action |
 | --- | --- |
@@ -29,7 +31,8 @@ Touch modes can be set in Settings or the stream menu. Touchpad moves the cursor
 | 2-finger tap | Right click |
 | Press and hold | Drag (Touchpad) |
 | 2-finger drag | Scroll |
-| Pinch | Zoom, with Pinch to Zoom on |
+| Pinch | Zoom around the midpoint between your fingers |
+| 3-finger drag | Pan the zoomed view |
 | 3-finger tap | On-screen keyboard |
 | Swipe in from the left edge | Stream menu, when the buttons are hidden |
 
@@ -61,7 +64,7 @@ Microphone passthrough isn't supported by the last public release of the Parsec 
 For sudden lag or a bitrate that hardly goes over 10 Mbps, run Steam Link's network test. Constant spikes in the graph mean a problem with Apple that the app can do little about, see [here](https://github.com/moonlight-stream/moonlight-ios/issues/627) for more discussion.
 
 ## Building
-Clone with `--recursive` for the Parsec SDK submodule, open `OpenParsec.xcodeproj`, set a team and bundle identifier under Signing & Capabilities, and build. CI builds with Xcode 26.2.
+Clone with `--recursive` for the Parsec SDK submodule, open `OpenParsec.xcodeproj`, set a team and bundle identifier under Signing & Capabilities, and build. Use Xcode 27.1 or later for native iPhone Duo layouts.
 
 ## Contributing
 See [CONTRIBUTING](CONTRIBUTING.md).

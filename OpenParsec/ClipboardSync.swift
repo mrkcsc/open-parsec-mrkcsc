@@ -1,14 +1,12 @@
 import UIKit
 import ParsecSDK
-import os
 
 // Mirrors text between UIPasteboard and the host over user data ID 7, which the stock host
 // handles in both directions when its app_copy_paste setting allows it.
 final class ClipboardSync {
 	static let shared = ClipboardSync()
 
-	// The SDK warns that its message channel is not meant for bulk data.
-	private let maxTextBytes = 1 << 20
+	weak var receiver: StreamClipboardController?
 	private let pollInterval: TimeInterval = 1
 	private var timer: Timer?
 
@@ -32,17 +30,15 @@ final class ClipboardSync {
 		timer = nil
 	}
 
+	@MainActor
 	func receive(_ text: String) {
-		// Off by default because the host would otherwise overwrite the local clipboard.
-		guard SettingsHandler.clipboardSync else { return }
-		DispatchQueue.main.async {
-			UIPasteboard.general.string = text
-			self.lastChangeCount = UIPasteboard.general.changeCount
-		}
+		guard receiver?.receive(text) == true else { return }
+		// A host copy must not be sent straight back by the next poll.
+		lastChangeCount = UIPasteboard.general.changeCount
 	}
 
 	private func sendIfChanged() {
-		guard SettingsHandler.clipboardSync else { return }
+		guard SettingsHandler.clipboardSync, !DataManager.model.isBlocked else { return }
 		let pasteboard = UIPasteboard.general
 		guard pasteboard.changeCount != lastChangeCount,
 			UIApplication.shared.applicationState == .active,
@@ -52,11 +48,7 @@ final class ClipboardSync {
 		lastChangeCount = pasteboard.changeCount
 		guard pasteboard.hasStrings, let text = pasteboard.string else { return }
 
-		let data = Data(text.utf8)
-		guard data.count <= maxTextBytes else {
-			os_log("%{public}@", log: sdkLog, "[clipboard] skipped \(data.count) bytes")
-			return
-		}
-		CParsec.sendUserData(type: .clipboard, message: data)
+		guard ClipboardText.validationError(text) == nil else { return }
+		CParsec.sendUserData(type: .clipboard, message: Data(text.utf8))
 	}
 }

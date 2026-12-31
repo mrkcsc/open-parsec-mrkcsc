@@ -40,12 +40,12 @@ final class SettingsStore: ObservableObject {
 			"errorPrompts": false,
 			"showConnectionLog": true,
 			"autoConnectOnLaunch": false,
-			"savedZoomEnabled": false,
+			"savedZoomEnabled": true,
 			"savedConstantFps": false
 		])
 		// values saved back when saving was off would now always apply
 		if defaults.object(forKey: "saveSessionSettings") as? Bool == false {
-			defaults.set(false, forKey: "savedZoomEnabled")
+			defaults.removeObject(forKey: "savedZoomEnabled")
 			defaults.set(false, forKey: "savedConstantFps")
 		}
 		defaults.removeObject(forKey: "saveSessionSettings")
@@ -84,6 +84,11 @@ final class SettingsStore: ObservableObject {
 	var cursorMode: CursorMode {
 		get { CursorMode(rawValue: defaults.integer(forKey: "cursorMode")) ?? .touchpad }
 		set { store(newValue.rawValue, "cursorMode") }
+	}
+
+	var autoKeyboard: Bool {
+		get { defaults.bool(forKey: "autoKeyboard") }
+		set { store(newValue, "autoKeyboard") }
 	}
 
 	var cursorMomentum: Bool {
