@@ -4,6 +4,10 @@
 
 Pinch to Zoom is on by default. Pinch around the part of the desktop you want to enlarge. Keep both fingers down to pan after a pinch, or drag with three fingers to pan at any time. A two-finger drag scrolls the remote app at every zoom level.
 
-The app remembers zoom and position for each host. **Reset Zoom** in the session menu returns to the full view.
+The app remembers zoom and position for each host. **Reset Zoom** in the session menu returns to the full view. Temporary movement to avoid the keyboard is excluded from the saved position.
 
 Choose **Tap to click** in the session menu or Settings to click directly under your finger. Hold and move to drag. Choose **Touchpad** for relative cursor movement.
+
+## Session controls
+
+Tap with three fingers to toggle the keyboard. The view moves only when the keyboard would cover the tapped spot or, without a recent tap, part of the stream.

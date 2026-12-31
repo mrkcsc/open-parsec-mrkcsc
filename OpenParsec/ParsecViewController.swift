@@ -83,7 +83,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 	private var keyScrollView: UIScrollView?
 	private var keyBarDone: UIButton?
 	private var panStartOffset: CGPoint = .zero
-	private var keyboardCoversPicture: Bool { keyboardHeight > 0 && !pinnedToKeyboard }
+	var keyboardCoversPicture: Bool { keyboardHeight > 0 && !pinnedToKeyboard }
 	var onKeyboardVisibilityChanged: ((Bool) -> Void)?
 	var keysPaused = false {
 		didSet {
@@ -343,8 +343,8 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 
 		NotificationCenter.default.addObserver(
 			self,
-			selector: #selector(keyboardWillShow),
-			name: UIResponder.keyboardWillShowNotification,
+			selector: #selector(keyboardWillChangeFrame),
+			name: UIResponder.keyboardWillChangeFrameNotification,
 			object: nil
 		)
 		NotificationCenter.default.addObserver(
@@ -441,14 +441,13 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 			parent.setChildForHomeIndicatorAutoHidden(nil)
 			parent.setChildViewControllerForPointerLock(nil)
 		}
-		NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardWillShowNotification, object: nil)
+		NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
 		NotificationCenter.default.removeObserver(self, name: UIResponder.keyboardWillHideNotification, object: nil)
 		NotificationCenter.default.removeObserver(self, name: UIApplication.willResignActiveNotification, object: nil)
 		NotificationCenter.default.removeObserver(self, name: UIPointerLockState.didChangeNotification, object: nil)
 		NotificationCenter.default.removeObserver(self, name: .GCMouseDidConnect, object: nil)
 	}
-	
-	
+
 	private var repeatTimer: Timer?
 	private var repeatKeyCode: Int = -1
 	private var optCmdRemapActive = false
@@ -655,71 +654,8 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 		}
 	}
 
-	@objc func keyboardWillShow(notification: NSNotification) {
-		if let keyboardFrame = (notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue {
-			let keyboardFrameInView = view.convert(keyboardFrame, from: (view.window?.screen ?? UIScreen.main).coordinateSpace)
-			let scrollFrameInView = scrollView.convert(scrollView.bounds, to: view)
-			let intersection = scrollFrameInView.intersection(keyboardFrameInView)
-			let coversBottomEdge = !intersection.isNull && intersection.maxY >= scrollFrameInView.maxY - 1
-			let height = coversBottomEdge ? intersection.height : 0
-			keyboardHeight = height
-            keyboardVisible = true
-
-            // Allow scrolling past current bottom to see hidden content
-            scrollView.contentInset.bottom = height
-
-			if scrollView.zoomScale <= 1.0, let shift = pictureShiftAboveKeyboard(height - accessoryClearBand) {
-				pinnedToKeyboard = true
-				updatePanHandle()
-				scrollView.contentInset.top = max(0, -shift)
-				scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: shift), animated: true)
-				onKeyboardVisibilityChanged?(true)
-				return
-			}
-			var baseY = scrollView.contentOffset.y
-			if pinnedToKeyboard {
-				pinnedToKeyboard = false
-				scrollView.contentInset.top = 0
-				baseY = 0
-			}
-			updatePanHandle()
-			if height > 0 && SettingsHandler.cursorMode == .direct {
-				onKeyboardCoversPicture?()
-			}
-			if SettingsHandler.cursorMode == .direct {
-				let bottomY = max(0, scrollView.contentSize.height - scrollView.bounds.height + height)
-				scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: bottomY), animated: true)
-				onKeyboardVisibilityChanged?(true)
-				return
-			}
-
-            // Automatic scroll up only if mouse is in the bottom half of the screen
-            let mouseY = CGFloat(CParsec.mouseInfo.mouseY)
-            let screenMidY = view.bounds.height / 2.1
-
-            if mouseY > screenMidY {
-                 let maxOffsetY = max(0, scrollView.contentSize.height - scrollView.bounds.height + height)
-                 let newOffsetY = min(maxOffsetY, baseY + height / 1.25)
-
-                 scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: newOffsetY), animated: true)
-
-            } else if baseY != scrollView.contentOffset.y {
-				scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: baseY), animated: true)
-			}
-		}
-		onKeyboardVisibilityChanged?(true)
-	}
-
 	var accessoryClearBand: CGFloat {
 		keyboardAccessoriesView?.subviews.first?.frame.minY ?? 0
-	}
-
-	func pictureShiftAboveKeyboard(_ keyboard: CGFloat) -> CGFloat? {
-		let h = view.bounds.height
-		guard keyboard > 0, CParsec.hostWidth > 0, CParsec.hostHeight > 0 else { return nil }
-		let picture = min(h, CGFloat(CParsec.hostHeight * CursorPositionHelper.picture().sy))
-		guard picture <= h - keyboard else { return nil }
-		return keyboard - (h - picture) / 2
 	}
 
 	func updatePanHandle() {
@@ -753,6 +689,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 
 	@objc func handlePanHandle(_ gesture: UIPanGestureRecognizer) {
 		if gesture.state == .began {
+			streamInput.keyboardViewportShift = 0
 			panStartOffset = scrollView.contentOffset
 		}
 		let t = gesture.translation(in: view)
@@ -765,41 +702,11 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 	}
 
 	@objc func handlePanHandleDoubleTap(_ gesture: UITapGestureRecognizer) {
+		streamInput.keyboardViewportShift = 0
 		let maxY = max(0, scrollView.contentSize.height - scrollView.bounds.height + scrollView.contentInset.bottom)
 		let y: CGFloat = scrollView.contentOffset.y < maxY / 2 ? maxY : 0
 		scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: y), animated: true)
 	}
-
-	@objc func keyboardWillHide(notification: NSNotification) {
-		let shownHeight = keyboardHeight
-		keyboardHeight = 0.0
-        keyboardVisible = false
-		setPanHandleVisible(false)
-		if pinnedToKeyboard {
-			pinnedToKeyboard = false
-			scrollView.contentInset = .zero
-			scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: 0), animated: true)
-			onKeyboardVisibilityChanged?(false)
-			return
-		}
-
-        // Restore inset
-        scrollView.contentInset.bottom = 0
-
-        // Transform cleanup (just in case)
-        view.transform = .identity
-
-        // Automatic scroll down in landscape mode (reverse of show)
-        if view.bounds.width > view.bounds.height {
-             // We subtract, but clamp to 0 (or valid range)
-			let newOffsetY = max(0, scrollView.contentOffset.y - shownHeight)
-             // Or maybe just clamp to valid range without forcing a subtract?
-             // User said "bajar la altura", implying a reverse scroll.
-             scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: newOffsetY), animated: true)
-        }
-		onKeyboardVisibilityChanged?(false)
-	}
-
 }
 
 extension ParsecViewController: UIGestureRecognizerDelegate {
@@ -1010,6 +917,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 		let prev = t.previousLocation(in: view)
 		if hypot(loc.x - singleTouchStartScreen.x, loc.y - singleTouchStartScreen.y) > tapMoveSlop {
 			cursorDidMoveThisTouch = true
+			streamInput.lastTapContentPoint = nil
 			if tapDragCandidate && SettingsHandler.cursorMode == .touchpad {
 				tapDragCandidate = false
 				tapDragActive = true
@@ -1080,6 +988,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 				applyViewportChange(scaleFactor: update.scaleFactor, from: update.previousMidpoint, to: update.midpoint)
 			}
 		case .scroll:
+			streamInput.lastTapContentPoint = nil
 			let deltaY = Float(update.midpoint.y - update.previousMidpoint.y)
 			let direction: Float = SettingsHandler.reverseScrollDirection ? -1.0 : 1.0
 			let contribution = deltaY * scrollWheelSpeed * direction
@@ -1269,6 +1178,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 		}
 
 		tapMouse(button: 3, at: location)
+		streamInput.lastTapContentPoint = nil
 	}
 
 	@objc func handleThreeFinderTap(_ gestureRecognizer: UITapGestureRecognizer) {
@@ -1317,6 +1227,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 		}
 		target = min(max(0, target), maxOffsetY)
 		guard target != scrollView.contentOffset.y else { return }
+		streamInput.keyboardViewportShift = 0
 		scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: target), animated: false)
 		positionCursorOverlay()
 	}
