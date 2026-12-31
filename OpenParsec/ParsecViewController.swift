@@ -77,6 +77,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 	var activeTouches: [UITouch] = []   // ordered; first two drive pinch / scroll
 	var touchOrigins: [UITouch: CGPoint] = [:]   // begin location per touch, for ghost-sweep movement test
 
+	lazy var streamTextInput = StreamTextInput(controller: self)
 	var keyboardAccessoriesView: UIView?
 	var keyboardHeight: CGFloat = 0.0
 	var keyboardVisible: Bool = false
@@ -232,6 +233,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 	}
 
 	override func viewDidLoad() {
+		view.addSubview(streamTextInput)
 		// ScrollView Setup
 		scrollView = UIScrollView(frame: view.bounds)
 		scrollView.delegate = self
@@ -409,7 +411,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 		guard widthChanged else { return }
 		clearToolbarModifiers(sendToHost: true)
 		keyboardAccessoriesView = nil
-		if keyboardVisible { reloadInputViews() }
+		if keyboardVisible { refreshKeyboardAccessory() }
 	}
 
 	override func viewDidAppear(_ animated: Bool) {
@@ -427,7 +429,8 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 		NotificationCenter.default.addObserver(self, selector: #selector(pointerLockMayChange), name: .GCMouseDidConnect, object: nil)
 		pointerLockMayChange()
 		if keyboardVisible {
-			becomeFirstResponder()
+			refreshKeyboardAccessory()
+			streamTextInput.becomeFirstResponder()
 		}
 		if SettingsHandler.clipboardSync {
 			ClipboardSync.shared.start()
@@ -806,7 +809,10 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 	private func handleTouchCountChange(old: Int, new: Int) {
 		edgeScrollActive = false
 		streamInput.threeFingerGesture = nil
-		if old == 0 { streamInput.threeFingerDidMove = false }
+		if old == 0 {
+			streamTextInput.resetContext()
+			streamInput.threeFingerDidMove = false
+		}
 		if new > 3 { streamInput.threeFingerDidMove = true }
 		if new > old {
 			stopMomentum()
@@ -870,6 +876,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 	}
 
 	@objc private func appWillResignActive() {
+		streamTextInput.resetContext()
 		saveViewport()
 		flushAllTouches()
 		// Hardware key-ups are dropped while inactive, so release routed keys now.
@@ -1331,73 +1338,27 @@ class KeyboardButton: UIButton {
 }
 
 // MARK: - Virtual Keyboard
-extension ParsecViewController: UIKeyInput, UITextInputTraits {
-	var hasText: Bool {
-		return true
+extension ParsecViewController {
+	var acceptsSoftwareInput: Bool {
+		// Ignore text synthesized from an already-forwarded physical key.
+		let hardwareInput = hardwareKeyboard != nil && ProcessInfo.processInfo.systemUptime - lastHardwareKeyTime < 0.15
+		return streamTextInput.isFirstResponder && !hardwareInput && !keysPaused &&
+			UIApplication.shared.applicationState == .active && !DataManager.model.isBlocked &&
+			ParsecBackgroundManager.shared.hasActiveConnection && !ParsecBackgroundManager.shared.isMarkedForReconnect &&
+			CParsec.getStatus() == PARSEC_OK
 	}
 
-	var keyboardType: UIKeyboardType {
-		get {
-			return .asciiCapable
-		}
-		set {
-
-		}
+	func softwareKeyboardDidClose() {
+		clearToolbarModifiers(sendToHost: ParsecBackgroundManager.shared.hasActiveConnection)
 	}
 
-	// passthrough keyboard: send raw input, dont let iOS autocorrect / smart-substitute / inject text
-	var autocorrectionType: UITextAutocorrectionType {
-		get { .no }
-		set { }
-	}
-	var spellCheckingType: UITextSpellCheckingType {
-		get { .no }
-		set { }
-	}
-	var smartQuotesType: UITextSmartQuotesType {
-		get { .no }
-		set { }
-	}
-	var smartDashesType: UITextSmartDashesType {
-		get { .no }
-		set { }
-	}
-	var smartInsertDeleteType: UITextSmartInsertDeleteType {
-		get { .no }
-		set { }
-	}
-	var autocapitalizationType: UITextAutocapitalizationType {
-		get { .none }
-		set { }
-	}
-
-	override var canBecomeFirstResponder: Bool {
-		return true
-	}
-
-	@discardableResult
-	override func resignFirstResponder() -> Bool {
-		let resigned = super.resignFirstResponder()
-		if resigned {
-			clearToolbarModifiers(sendToHost: ParsecBackgroundManager.shared.hasActiveConnection)
-		}
-		return resigned
-	}
-
-	func insertText(_ text: String) {
-		// Ignore text synthesized from an already-forwarded physical key. Software
-		// keyboard input still works when the hardware keyboard is idle.
-		if hardwareKeyboard != nil && ProcessInfo.processInfo.systemUptime - lastHardwareKeyTime < 0.15 { return }
-		CParsec.sendVirtualKeyboardInput(text: text)
-	}
-
-	func deleteBackward() {
-		if hardwareKeyboard != nil && ProcessInfo.processInfo.systemUptime - lastHardwareKeyTime < 0.15 { return }
-		CParsec.sendVirtualKeyboardInput(text: "BACKSPACE")
+	private func refreshKeyboardAccessory() {
+		streamTextInput.inputAccessoryView = keyboardAccessory
+		streamTextInput.reloadInputViews()
 	}
 
     // copied from moonlight https://github.com/moonlight-stream/moonlight-ios/blob/022352c1667788d8626b659d984a290aa5c25e17/Limelight/Input/StreamView.m#L393
-	override var inputAccessoryView: UIView? {
+	private var keyboardAccessory: UIView {
 
 		if let keyboardAccessoriesView {
 			return keyboardAccessoriesView
@@ -1523,6 +1484,7 @@ extension ParsecViewController: UIKeyInput, UITextInputTraits {
 	}
 
 	@objc private func inputWasReleased() {
+		streamTextInput.resetContext()
 		flushAllTouches()
 		clearToolbarModifiers(sendToHost: false)
 	}
@@ -1544,6 +1506,7 @@ extension ParsecViewController: UIKeyInput, UITextInputTraits {
 	}
 
 	@objc func toolbarButtonClicked(_ sender: KeyboardButton) {
+		streamTextInput.resetContext()
 		let isToggleable = sender.isToggleable
 		var isOn = sender.isOn
 
@@ -1574,7 +1537,7 @@ extension ParsecViewController: UIKeyInput, UITextInputTraits {
 	@objc func doneTapped() {
 		cancelAutoKeyboard()
 		// Resign first responder to dismiss the keyboard
-		resignFirstResponder()
+		streamTextInput.resignFirstResponder()
 	}
 
 	// CRITICAL: This is the robust way to show the keyboard.
@@ -1588,11 +1551,11 @@ extension ParsecViewController: UIKeyInput, UITextInputTraits {
 		if visible {
 			DispatchQueue.main.async { [weak self] in
 				guard let self, self.keyboardVisible else { return }
-				self.reloadInputViews()
-				self.becomeFirstResponder()
+				self.refreshKeyboardAccessory()
+				self.streamTextInput.becomeFirstResponder()
 			}
 		} else {
-			resignFirstResponder()
+			streamTextInput.resignFirstResponder()
 		}
 	}
 

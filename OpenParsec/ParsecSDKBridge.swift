@@ -741,7 +741,7 @@ class ParsecSDKBridge: ParsecService {
 		return (keyCode, useShift)
 	}
 
-	func sendVirtualKeyboardInput(text: String) {
+	func sendVirtualKeyboardInput(text: String, delayRelease: Bool) {
 		let (keyCode, useShift) = getKeyCodeByText(text: text)
 
 		guard let keyCode else {
@@ -757,8 +757,7 @@ class ParsecSDKBridge: ParsecService {
 		keyboardMessagePress.keyboard = ParsecKeyboardMessage(code: keyCode, mod: MOD_NONE, pressed: true, __pad: (0, 0, 0))
 		ParsecClientSendMessage(_parsec, &keyboardMessagePress)
 
-		// add release delay in case some games ignore instant key release
-		DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
+		let releaseKey = {
 			var release = ParsecMessage()
 			release.type = MESSAGE_KEYBOARD
 			release.keyboard = ParsecKeyboardMessage(code: keyCode, mod: MOD_NONE, pressed: false, __pad: (0, 0, 0))
@@ -767,6 +766,13 @@ class ParsecSDKBridge: ParsecService {
 				release.keyboard = ParsecKeyboardMessage(code: KEY_LSHIFT, mod: MOD_NONE, pressed: false, __pad: (0, 0, 0))
 				ParsecClientSendMessage(self._parsec, &release)
 			}
+		}
+		// Games may ignore instant taps. Within a phrase, finish each keystroke
+		// before the next so repeated letters and temporary Shift stay ordered.
+		if delayRelease {
+			DispatchQueue.main.asyncAfter(deadline: .now() + 0.02, execute: releaseKey)
+		} else {
+			releaseKey()
 		}
 	}
 
