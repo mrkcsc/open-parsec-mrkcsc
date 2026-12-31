@@ -14,6 +14,12 @@ The toolbar opens the session menu, toggles the keyboard and shows the host's op
 
 Tap with three fingers to toggle the keyboard. **Auto Keyboard** can also open it after a tap over a text cursor. Selectable text can trigger it, and custom cursors may go undetected. The view moves only when the keyboard would cover the tapped spot or, without a recent tap, part of the stream.
 
+## Dictation
+
+Click a text field on the host, open the iPhone keyboard and tap its microphone. Keep the remote cursor in that field while you speak so corrections land in the right place.
+
+OpenParsec sends the words as keystrokes without using either clipboard. The keyboard assumes a US layout and converts curly quotes and dashes to plain punctuation. Use **Paste** for emoji, other scripts or exact formatting.
+
 ## Copy and paste
 
 Select text on the host and tap **Copy** in the menu or keyboard bar. Text copied on the host also reaches the phone while the stream is active. Received text stays on this device to avoid sending it back through Universal Clipboard.

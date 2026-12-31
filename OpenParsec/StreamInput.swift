@@ -334,7 +334,10 @@ extension ParsecViewController {
 	// MARK: - Host shortcuts
 
 	func trackModifier(_ key: UIKeyboardHIDUsage?, pressed: Bool) {
-		if pressed { streamInput.preserveRestoredViewport = false }
+		if pressed {
+			streamTextInput.resetContext()
+			streamInput.preserveRestoredViewport = false
+		}
 		guard let key else { return }
 		switch key {
 		case .keyboardLeftControl, .keyboardRightControl:
@@ -359,6 +362,7 @@ extension ParsecViewController {
 	}
 
 	func sendShortcut(_ key: ParsecKeycode, usesGUI: Bool) {
+		streamTextInput.resetContext()
 		cancelAutoKeyboard()
 		let modifier = usesGUI ? KEY_LGUI : KEY_LCTRL
 		let name = usesGUI ? "LGUI" : "CONTROL"
