@@ -21,6 +21,7 @@
 "Your Parsec session expired" = "Parsec 세션이 만료되었습니다.";
 "Sign In" = "로그인";
 "Retry" = "다시 시도";
+"Refresh" = "새로고침";
 "Refreshing hosts..." = "호스트 목록을 새로 고치는 중…";
 "Last refreshed at %@" = "마지막 새로 고침: %@";
 "Last connected" = "최근 연결";
