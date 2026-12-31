@@ -27,22 +27,9 @@ struct ParsecStatusBar: View {
 	}
 
 	var body: some View {
-		// Overlay elements
 		if showMenu || SettingsHandler.alwaysShowStatus {
-			VStack {
-				Text(metricInfo)
-					.frame(minWidth: 200, maxWidth: .infinity, maxHeight: 20)
-					.multilineTextAlignment(.leading)
-					.font(.system(size: 10))
-					.lineSpacing(20)
-					.lineLimit(nil)
-			}
-			.background(Rectangle().fill(Color("BackgroundPrompt").opacity(0.75)))
-			.foregroundColor(Color("Foreground"))
-			.frame(maxHeight: .infinity, alignment: .top)
-			.zIndex(1)
-			.edgesIgnoringSafeArea(.all)
-
+			StreamStatsPanel(info: metricInfo)
+				.allowsHitTesting(false)
 		}
 		EmptyView()
 			.onReceive(timer) { _ in
@@ -57,6 +44,10 @@ struct ParsecStatusBar: View {
 
 		var pcs = ParsecClientStatus()
 		var status = CParsec.getStatusEx(&pcs)
+		if status == PARSEC_OK {
+			parsecViewController?.updateViewportStreamSize(CGSize(width: Int(pcs.decoder.0.width),
+				height: Int(pcs.decoder.0.height)))
+		}
 
 		var pipActive = false
 		if #available(iOS 15.0, *) {
@@ -148,7 +139,7 @@ struct ParsecStatusBar: View {
 			ParsecBackgroundManager.shared.glkViewController?.isPaused = false
 			// SDK forgets stream dims on reconnect, re-send them so the frame fills not corners
 			if let vc = parsecViewController {
-				CParsec.setFrame(vc.view.bounds.width, vc.view.bounds.height, UIScreen.main.scale)
+				CParsec.setFrame(vc.view.bounds.width, vc.view.bounds.height, vc.computeRenderScale())
 			}
 		}
 
@@ -182,7 +173,8 @@ struct ParsecView: View {
 	@State var showMenu: Bool = false
 
 	@State var showKeyboard: Bool = false
-	@State var zoomEnabled: Bool = false
+	@AppStorage("cursorMode") var cursorMode: CursorMode = .touchpad
+	@AppStorage("autoKeyboard") var autoKeyboard: Bool = false
 
 	@State var muted: Bool = false
 	@State var preferH265: Bool = true
@@ -212,7 +204,6 @@ struct ParsecView: View {
 
 		let save = SettingsHandler.saveSessionSettings
 		_muted = State(initialValue: SettingsHandler.startMuted || (save && SettingsHandler.savedMuted))
-		_zoomEnabled = State(initialValue: save ? SettingsHandler.savedZoomEnabled : false)
 		_constantFps = State(initialValue: save ? SettingsHandler.savedConstantFps : false)
 		_resolutions = State(initialValue: ParsecResolution.resolutions)
 		_bitrates = State(initialValue: ParsecResolution.bitrates)
@@ -227,10 +218,9 @@ struct ParsecView: View {
 		ZStack {
 
 			UIViewControllerWrapper(self.parsecViewController)
+				.ignoresSafeArea(.all)
 				.zIndex(1)
 				.prefersPersistentSystemOverlaysHidden()
-
-			ParsecStatusBar(showMenu: $showMenu, showDCAlert: $showDCAlert, DCAlertText: $DCAlertText, parsecViewController: parsecViewController, isReconnecting: $isReconnecting, connectionLost: $connectionLost, onSilentDisconnect: { disconnect() })
 
 			if isReconnecting || connectionLost {
 				VStack(spacing: 12) {
@@ -264,152 +254,142 @@ struct ParsecView: View {
 					.zIndex(3)
 			}
 
-			VStack {
+			VStack(alignment: .leading, spacing: 8) {
 				if !hideOverlay {
 					HStack {
-						Button(action: {
-							if showMenu {
-								showMenu = false
-							} else {
-								showMenu = true
-								getHostUserData()
-							}
-						}) {
-							Image("IconTransparent")
-								.resizable()
-								.aspectRatio(contentMode: .fit)
-								.frame(width: 48, height: 48)
-								.background(Rectangle().fill(Color("BackgroundPrompt").opacity(showMenu ? 0.75 : 1)))
-								.cornerRadius(8)
-								.opacity(showMenu ? 1 : 0.25)
-						}
-						.padding()
-						.edgesIgnoringSafeArea(.all)
-						Spacer()
+						StreamControlBar(showMenu: showMenu, showKeyboard: showKeyboard,
+							keyboardButtonVisible: SettingsHandler.showKeyboardButton,
+							windowOverviewEnabled: !isReconnecting && !connectionLost && !dataModel.isBlocked
+								&& dataModel.hostOperatingSystem != .unknown,
+							windowOverviewLabel: dataModel.hostOperatingSystem.windowOverviewLabel,
+							onMenu: {
+								showMenu.toggle()
+								if showMenu { getHostUserData() }
+							}, onKeyboard: toggleKeyboard,
+							onWindowOverview: parsecViewController.showWindowOverview)
+						Spacer(minLength: 0)
 					}
-					if SettingsHandler.showKeyboardButton {
-						HStack {
-							Button(action: toggleKeyboard) {
-								Image(systemName: "keyboard")
-									.resizable()
-									.aspectRatio(contentMode: .fit)
-									.frame(width: 32, height: 32)
-									.foregroundColor(Color("Foreground"))
-									.padding(8)
-									.background(Rectangle().fill(Color("BackgroundPrompt").opacity(showKeyboard ? 0.75 : 0.5)))
-									.cornerRadius(8)
-							}
-							.padding(.leading)
-							.edgesIgnoringSafeArea(.all)
-							Spacer()
-						}
-					}
-
+					.fixedSize(horizontal: false, vertical: true)
 				}
 				if showMenu {
 					HStack {
-						VStack(spacing: 3) {
-							Button(action: disableOverlay) {
-								Text("Hide Overlay")
-									.padding(8)
-									.frame(maxWidth: .infinity)
-									.multilineTextAlignment(.center)
-							}
-							Button(action: toggleMute) {
-								Text("Sound: \(muted ? "OFF" : "ON")")
-									.padding(8)
-									.frame(maxWidth: .infinity)
-									.multilineTextAlignment(.center)
-							}
-							Menu {
-								ForEach(resolutions, id: \.self) { resolution in
-									Button(action: {
-										changeResolution(res: resolution)
-									}) {
-										if resolution.width == dataModel.resolutionX && resolution.height == dataModel.resolutionY {
-											Label(resolution.desc, systemImage: "checkmark")
-										} else {
-											Text(resolution.desc)
-										}
-									}
+						StreamMenuPanel {
+							VStack(spacing: 3) {
+								StreamClipboardControls(clipboard: parsecViewController.clipboard,
+									enabled: !isReconnecting && !connectionLost && !dataModel.isBlocked)
+								Rectangle().fill(Color.white.opacity(0.16)).frame(height: 1)
+								Button(action: disableOverlay) {
+									Text("Hide Overlay")
+										.padding(8)
+										.frame(maxWidth: .infinity)
+										.multilineTextAlignment(.center)
 								}
-							} label: {
-								Text("Resolution")
-									.padding(8)
-									.frame(maxWidth: .infinity)
-									.multilineTextAlignment(.center)
-							}
-							Menu {
-								ForEach(bitrates, id: \.self) { bitrate in
-									Button(action: {
-										changeBitRate(bitrate: bitrate)
-									}) {
-                                        if bitrate == dataModel.bitrate {
-                                            Label("\(bitrate) Mbps", systemImage: "checkmark")
-                                        } else {
-                                            Text("\(bitrate) Mbps")
-                                        }
-									}
+								Button(action: toggleMute) {
+									Text("Sound: \(muted ? "OFF" : "ON")")
+										.padding(8)
+										.frame(maxWidth: .infinity)
+										.multilineTextAlignment(.center)
 								}
-							} label: {
-								Text("Bitrate")
-									.padding(8)
-									.frame(maxWidth: .infinity)
-									.multilineTextAlignment(.center)
-							}
-							if DataManager.model.displayConfigs.count > 1 {
 								Menu {
-									Button("Auto") {
-										changeDisplay(displayId: "none")
-									}
-									ForEach(DataManager.model.displayConfigs, id: \.self) { config in
-										Button("\(config.name) \(config.adapterName)") {
-											changeDisplay(displayId: config.id)
+									ForEach(resolutions, id: \.self) { resolution in
+										Button(action: {
+											changeResolution(res: resolution)
+										}) {
+											if resolution.width == dataModel.resolutionX && resolution.height == dataModel.resolutionY {
+												Label(resolution.desc, systemImage: "checkmark")
+											} else {
+												Text(resolution.desc)
+											}
 										}
 									}
 								} label: {
-									Text("Switch Display")
+									Text("Resolution")
+										.padding(8)
+										.frame(maxWidth: .infinity)
+										.multilineTextAlignment(.center)
+								}
+								Menu {
+									ForEach(bitrates, id: \.self) { bitrate in
+										Button(action: {
+											changeBitRate(bitrate: bitrate)
+										}) {
+	                                        if bitrate == dataModel.bitrate {
+	                                            Label("\(bitrate) Mbps", systemImage: "checkmark")
+	                                        } else {
+	                                            Text("\(bitrate) Mbps")
+	                                        }
+										}
+									}
+								} label: {
+									Text("Bitrate")
+										.padding(8)
+										.frame(maxWidth: .infinity)
+										.multilineTextAlignment(.center)
+								}
+								if DataManager.model.displayConfigs.count > 1 {
+									Menu {
+										Button("Auto") {
+											changeDisplay(displayId: "none")
+										}
+										ForEach(DataManager.model.displayConfigs, id: \.self) { config in
+											Button("\(config.name) \(config.adapterName)") {
+												changeDisplay(displayId: config.id)
+											}
+										}
+									} label: {
+										Text("Switch Display")
+											.padding(8)
+											.frame(maxWidth: .infinity)
+											.multilineTextAlignment(.center)
+									}
+								}
+
+								Button(action: toggleConstantFps) {
+									Text("Constant FPS: \(constantFps ? "ON" : "OFF")")
+										.padding(8)
+										.frame(maxWidth: .infinity)
+										.multilineTextAlignment(.center)
+								}
+								Button(action: toggleTapToClick) {
+									Text("Tap to click: \(cursorMode == .direct ? "ON" : "OFF")")
+										.padding(8)
+										.frame(maxWidth: .infinity)
+										.multilineTextAlignment(.center)
+								}
+								Button(action: {
+									parsecViewController.setAutoKeyboardEnabled(!autoKeyboard)
+								}) {
+									Text("Auto keyboard: \(autoKeyboard ? "ON" : "OFF")")
+										.padding(8)
+										.frame(maxWidth: .infinity)
+										.multilineTextAlignment(.center)
+								}
+								Button(action: resetZoom) {
+									Text("Reset zoom")
+										.padding(8)
+										.frame(maxWidth: .infinity)
+										.multilineTextAlignment(.center)
+								}
+								Rectangle()
+									.fill(Color.white.opacity(0.16))
+									.frame(height: 1)
+								Button(action: { disconnect()}) {
+									Text("Disconnect")
+										.foregroundColor(.red)
 										.padding(8)
 										.frame(maxWidth: .infinity)
 										.multilineTextAlignment(.center)
 								}
 							}
-
-							Button(action: toggleConstantFps) {
-								Text("Constant FPS: \(constantFps ? "ON" : "OFF")")
-									.padding(8)
-									.frame(maxWidth: .infinity)
-									.multilineTextAlignment(.center)
-							}
-							Button(action: toggleZoom) {
-								Text("Zoom: \(zoomEnabled ? "ON" : "OFF")")
-									.padding(8)
-									.frame(maxWidth: .infinity)
-									.multilineTextAlignment(.center)
-							}
-							Rectangle()
-								.fill(Color("Foreground"))
-								.opacity(0.25)
-								.frame(height: 1)
-							Button(action: { disconnect()}) {
-								Text("Disconnect")
-									.foregroundColor(.red)
-									.padding(8)
-									.frame(maxWidth: .infinity)
-									.multilineTextAlignment(.center)
-							}
 						}
-						.background(Rectangle().fill(Color("BackgroundPrompt").opacity(0.75)))
-						.foregroundColor(Color("Foreground"))
 						.frame(maxWidth: 175)
-						.cornerRadius(8)
-						.padding(.horizontal)
-						// .edgesIgnoringSafeArea(.all)
 						Spacer()
 					}
 				}
 				Spacer()
+				ParsecStatusBar(showMenu: $showMenu, showDCAlert: $showDCAlert, DCAlertText: $DCAlertText, parsecViewController: parsecViewController, isReconnecting: $isReconnecting, connectionLost: $connectionLost, onSilentDisconnect: { disconnect() })
 			}
+			.padding(12)
 			.zIndex(2)
 		}
 		.statusBarHidden(SettingsHandler.hideStatusBar)
@@ -444,7 +424,7 @@ struct ParsecView: View {
 			}
 			disconnect(isBackgroundDisconnect: true)
 		}
-		.edgesIgnoringSafeArea(.all)
+		.ignoresSafeArea(.keyboard)
 
 	}
 
@@ -489,14 +469,13 @@ struct ParsecView: View {
 		CParsec.applyConfig()
 		CParsec.setMuted(muted)
 		if muted { CParsec.pause(video: false, audio: true) }
-		parsecViewController.setZoomEnabled(zoomEnabled)
 
 		if SettingsHandler.saveSessionSettings {
 			DataManager.model.constantFps = constantFps
 		}
 
-		let screenSize: CGSize = self.parsecViewController.view.frame.size
-		let scaleFactor = UIScreen.main.nativeScale
+		let screenSize = parsecViewController.view.bounds.size
+		let scaleFactor = parsecViewController.view.traitCollection.displayScale
 		ParsecResolution.updateClientResolution(width: Int(screenSize.width * scaleFactor), height: Int(screenSize.height * scaleFactor))
 
 		getHostUserData()
@@ -554,6 +533,7 @@ struct ParsecView: View {
 
 	func disconnect(isBackgroundDisconnect: Bool = false) {
 		appNote("[stream] disconnect\(isBackgroundDisconnect ? " in the background" : "")")
+		parsecViewController.saveViewport()
 		if !isBackgroundDisconnect {
 			ParsecBackgroundManager.shared.disableAutoReconnect()
 		}
@@ -567,9 +547,6 @@ struct ParsecView: View {
 		DataManager.model.output = "none"
 		CParsec.drawRate = 0
 		self.parsecViewController.glkView.cleanUp()
-
-		parsecViewController.scrollView.zoomScale = 1.0
-		parsecViewController.scrollView.contentOffset = .zero
 
 		if let c = controller {
 			c.setView(.main)
@@ -610,11 +587,13 @@ struct ParsecView: View {
 		}
 	}
 
-	func toggleZoom() {
+	func toggleTapToClick() {
+		parsecViewController.setCursorMode(cursorMode == .direct ? .touchpad : .direct)
+	}
+
+	func resetZoom() {
 		DispatchQueue.main.async {
-			zoomEnabled.toggle()
-			parsecViewController.setZoomEnabled(zoomEnabled)
-			if SettingsHandler.saveSessionSettings { SettingsHandler.savedZoomEnabled = zoomEnabled }
+			parsecViewController.resetZoom()
 		}
 	}
 

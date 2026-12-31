@@ -7,6 +7,7 @@ struct SettingsHandler {
 	@AppStorage("bitrate") public static var bitrate: Int = 0
 	@AppStorage("decoder") public static var decoder: DecoderPref = .h264
 	@AppStorage("cursorMode") public static var cursorMode: CursorMode = .touchpad
+	@AppStorage("autoKeyboard") public static var autoKeyboard: Bool = false
 	@AppStorage("cursorScale") public static var cursorScale: Double = 0.5
 	@AppStorage("mouseSensitivity") public static var mouseSensitivity: Double = 1.0
 	@AppStorage("optionAsCommand") public static var optionAsCommand: Bool = false
@@ -26,7 +27,6 @@ struct SettingsHandler {
 	@AppStorage("autoConnectOnLaunch") public static var autoConnectOnLaunch: Bool = false
 
 	@AppStorage("saveSessionSettings") public static var saveSessionSettings: Bool = true
-	@AppStorage("savedZoomEnabled") public static var savedZoomEnabled: Bool = false
 	@AppStorage("savedConstantFps") public static var savedConstantFps: Bool = false
 	@AppStorage("savedMuted") public static var savedMuted: Bool = false
 
