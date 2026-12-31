@@ -974,6 +974,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 		isDragging = true
 		twoFingerResidual = false
 		cursorDidMoveThisTouch = false
+		streamInput.directTouchWasPressed = false
 		singleTouchStartScreen = activeTouches.first?.location(in: view) ?? .zero
 		suppressSingleFingerTap = false
 		// Only a real preceding click arms the second touch. A second stationary tap
@@ -984,20 +985,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 						 singleTouchStartScreen.y - lastTapScreen.y) <= tapDragRadius
 		} == true
 		lastTapTime = nil
-		if SettingsHandler.cursorMode == .direct {
-			if let t = activeTouches.first {
-				cursorContentPos = clampToContent(contentView.convert(t.location(in: view), from: view))
-				CParsec.sendMousePosition(Int32(cursorContentPos.x), Int32(cursorContentPos.y))
-				positionCursorOverlay()
-			}
-			CParsec.sendMouseClickMessage(ParsecMouseButton.init(rawValue: 1), true)
-		}
-	}
-
-	private func endCursorIfNeeded() {
-		if isDragging && SettingsHandler.cursorMode == .direct {
-			CParsec.sendMouseClickMessage(ParsecMouseButton.init(rawValue: 1), false)
-		}
+		if SettingsHandler.cursorMode == .direct { scheduleDirectPress() }
 	}
 
 	private func handleActiveTouchesMoved() {
@@ -1021,6 +1009,13 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 				tapDragActive = true
 				beginClickHold() // button-down must precede the first drag movement
 			}
+		}
+
+		if SettingsHandler.cursorMode == .direct && !streamInput.directPressActive {
+			guard cursorDidMoveThisTouch else { return }
+			beginDirectPress()
+		} else if SettingsHandler.cursorMode == .touchpad {
+			prepareTouchpadCursor()
 		}
 
 		if CParsec.mouseInfo.mousePositionRelative {
@@ -1247,12 +1242,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 	@objc func handleSingleFingerTap(_ gestureRecognizer: UITapGestureRecognizer) {
 		// Only click if the finger stayed put; a moved finger was a cursor nudge, not a tap.
 		if cursorDidMoveThisTouch || suppressSingleFingerTap || clickHoldActive { return }
-		if SettingsHandler.cursorMode == .direct { return }
-		let location = gestureRecognizer.location(in: gestureRecognizer.view)
-		let adjustedLocation = contentView.convert(location, from: view)
-		touchController.onTap(typeOfTap: 1, location: adjustedLocation)
-		lastTapTime = CACurrentMediaTime()
-		lastTapScreen = gestureRecognizer.location(in: view)
+		handleStreamTap(at: gestureRecognizer.location(in: view))
 	}
 
 	@objc func handleTwoFingerTap(_ gestureRecognizer: UITapGestureRecognizer) {
@@ -1272,8 +1262,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 			location = gestureRecognizer.location(in: gestureRecognizer.view)
 		}
 
-		let adjustedLocation = contentView.convert(location, from: view)
-		touchController.onTap(typeOfTap: 3, location: adjustedLocation)
+		tapMouse(button: 3, at: location)
 	}
 
 	@objc func handleThreeFinderTap(_ gestureRecognizer: UITapGestureRecognizer) {

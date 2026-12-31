@@ -59,7 +59,7 @@ struct SettingsView: View {
 									MultiPicker(selection: $settings.cursorMode, options:
 									[
 										Choice("Touchpad", CursorMode.touchpad),
-										Choice("Direct", CursorMode.direct)
+										Choice("Tap to click", CursorMode.direct)
 									])
 								}
 								CatItem("Right Click") {

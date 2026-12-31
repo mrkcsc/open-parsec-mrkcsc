@@ -23,7 +23,7 @@ OpenParsec supports iOS 15 and later.
 OpenParsec will never support App Store distribution as it bundles the Parsec SDK, which can't be redistributed under App Store policies.
 
 ## Touch Control
-Touch modes can be set in Settings or the stream menu. Touchpad moves the cursor like a laptop trackpad, Direct clicks where the finger lands.
+Choose a touch mode in Settings or the stream menu. **Touchpad** moves the cursor like a laptop trackpad. With **Tap to click**, the cursor moves to the spot you tap and clicks there.
 
 | Gesture | Action |
 | --- | --- |

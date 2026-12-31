@@ -2,6 +2,9 @@ import UIKit
 import ParsecSDK
 
 final class StreamInputState {
+	var pendingDirectPress: DispatchWorkItem?
+	var directPressActive = false
+	var directTouchWasPressed = false
 	var twoFingerGesture: TwoFingerGesture?
 	var threeFingerGesture: ThreeFingerPanGesture?
 	var threeFingerDidMove = false
@@ -9,6 +12,36 @@ final class StreamInputState {
 
 extension ParsecViewController {
 	// MARK: - Touch input
+
+	func scheduleDirectPress() {
+		// Give a second finger time to land before pressing the host mouse.
+		let press = DispatchWorkItem { [weak self] in self?.beginDirectPress() }
+		streamInput.pendingDirectPress = press
+		DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: press)
+	}
+
+	func beginDirectPress() {
+		streamInput.pendingDirectPress?.cancel()
+		streamInput.pendingDirectPress = nil
+		guard isDragging, activeTouches.count == 1, !streamInput.directPressActive,
+			  SettingsHandler.cursorMode == .direct, !keysPaused, !DataManager.model.isBlocked,
+			  let touch = activeTouches.first else { return }
+		cursorContentPos = clampToContent(contentView.convert(touch.location(in: view), from: view))
+		CParsec.sendMousePosition(Int32(cursorContentPos.x), Int32(cursorContentPos.y))
+		CParsec.sendMouseClickMessage(ParsecMouseButton(rawValue: 1), true)
+		streamInput.directPressActive = true
+		streamInput.directTouchWasPressed = true
+		positionCursorOverlay()
+	}
+
+	func endCursorIfNeeded() {
+		streamInput.pendingDirectPress?.cancel()
+		streamInput.pendingDirectPress = nil
+		if streamInput.directPressActive {
+			CParsec.sendMouseClickMessage(ParsecMouseButton.init(rawValue: 1), false)
+			streamInput.directPressActive = false
+		}
+	}
 
 	func beginTwoFinger() {
 		guard activeTouches.count == 2 else { return }
@@ -76,5 +109,40 @@ extension ParsecViewController {
 		targetX = min(max(0, targetX), maxX)
 		targetY = min(max(0, targetY), maxY)
 		scrollView.setContentOffset(CGPoint(x: targetX, y: targetY), animated: false)
+	}
+
+	func setCursorMode(_ mode: CursorMode) {
+		guard SettingsHandler.cursorMode != mode else { return }
+		flushAllTouches()
+		cursorDidMoveThisTouch = true
+		twoFingerDidMove = true
+		SettingsHandler.cursorMode = mode
+	}
+
+	func handleStreamTap(at location: CGPoint) {
+		guard UIApplication.shared.applicationState == .active, !keysPaused, !DataManager.model.isBlocked,
+			  ParsecBackgroundManager.shared.hasActiveConnection else { return }
+		if SettingsHandler.cursorMode == .touchpad {
+			if prepareTouchpadCursor() {
+				CParsec.sendMousePosition(Int32(cursorContentPos.x), Int32(cursorContentPos.y))
+				positionCursorOverlay()
+			}
+			lastTapTime = CACurrentMediaTime()
+			lastTapScreen = location
+		}
+		if SettingsHandler.cursorMode == .touchpad || !streamInput.directTouchWasPressed {
+			endCursorIfNeeded()
+			tapMouse(button: 1, at: location)
+		}
+	}
+
+	func tapMouse(button: Int, at location: CGPoint) {
+		let contentLocation = clampToContent(contentView.convert(location, from: view))
+		if SettingsHandler.cursorMode == .direct {
+			// Match the click locally so the host's cursor echo doesn't pan the zoomed view.
+			cursorContentPos = contentLocation
+			positionCursorOverlay()
+		}
+		touchController.onTap(typeOfTap: button, location: contentLocation)
 	}
 }

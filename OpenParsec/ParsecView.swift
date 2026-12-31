@@ -669,7 +669,7 @@ struct ParsecView: View {
 						sessionRow("Pinch to Zoom", "arrow.up.left.and.arrow.down.right", localizedString(zoomEnabled ? "ON" : "OFF"))
 					}
 					Button(action: toggleTouchMode) {
-						sessionRow("Touch Mode", "hand.tap", localizedString(settingsStore.cursorMode == .direct ? "Direct" : "Touchpad"))
+						sessionRow("Touch Mode", "hand.tap", localizedString(settingsStore.cursorMode == .direct ? "Tap to click" : "Touchpad"))
 					}
 					Button(action: openSettings) {
 						sessionRow("Settings", "gearshape")
@@ -1014,7 +1014,7 @@ struct ParsecView: View {
 
 	func toggleTouchMode() {
 		DispatchQueue.main.async {
-			SettingsHandler.cursorMode = SettingsHandler.cursorMode == .direct ? .touchpad : .direct
+			parsecViewController.setCursorMode(SettingsHandler.cursorMode == .direct ? .touchpad : .direct)
 			parsecViewController.updatePanHandle()
 		}
 	}
