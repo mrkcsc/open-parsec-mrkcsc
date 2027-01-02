@@ -14,6 +14,12 @@ The toolbar opens the session menu, toggles the keyboard and shows the host's op
 
 Tap with three fingers to toggle the keyboard. **Auto Keyboard** can also open it after a tap over a text cursor. Selectable text can trigger it, and custom cursors may go undetected. The view moves only when the keyboard would cover the tapped spot or, without a recent tap, part of the stream.
 
+## Extra keys
+
+Tap an arrow above the keyboard to move once, or hold it to repeat. Tap **…** to show a second row with Esc, Tab and modifiers. Swipe left on that row for Home, End, Page Up, Page Down, Insert and F1–F12.
+
+Tap a modifier to hold it down on the host. For example, tap **Shift** and then use the arrows to select text. Tap **Shift** again, close the extra row or dismiss the keyboard to release it.
+
 ## Dictation
 
 Click a text field on the host, open the iPhone keyboard and tap its microphone. Keep the remote cursor in that field while you speak so corrections land in the right place.

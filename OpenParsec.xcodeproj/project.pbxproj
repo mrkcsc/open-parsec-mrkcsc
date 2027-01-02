@@ -55,6 +55,7 @@
 		8A7D20261016000100000001 /* TwoFingerGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A7D20261016000100000002 /* TwoFingerGesture.swift */; };
 		8A7D20261231000100000001 /* StreamInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A7D20261231000100000002 /* StreamInput.swift */; };
 		8A7D20261231000300000001 /* StreamTextInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A7D20261231000300000002 /* StreamTextInput.swift */; };
+		8A7D20270101000100000001 /* StreamKeyboardBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A7D20270101000100000002 /* StreamKeyboardBar.swift */; };
 		8A7D20261231000400000001 /* StreamTextBuffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A7D20261231000400000002 /* StreamTextBuffer.swift */; };
 		8A7D20261231000200000001 /* StreamGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A7D20261231000200000002 /* StreamGeometry.swift */; };
 /* End PBXBuildFile section */
@@ -125,6 +126,7 @@
 		8A7D20261016000100000002 /* TwoFingerGesture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gestures/TwoFingerGesture.swift; sourceTree = "<group>"; };
 		8A7D20261231000100000002 /* StreamInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamInput.swift; sourceTree = "<group>"; };
 		8A7D20261231000300000002 /* StreamTextInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamTextInput.swift; sourceTree = "<group>"; };
+		8A7D20270101000100000002 /* StreamKeyboardBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamKeyboardBar.swift; sourceTree = "<group>"; };
 		8A7D20261231000400000002 /* StreamTextBuffer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keyboard/StreamTextBuffer.swift; sourceTree = "<group>"; };
 		8A7D20261231000200000002 /* StreamGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gestures/StreamGeometry.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -216,6 +218,7 @@
 				8A7D20261024000200000002 /* ClipboardText.swift */,
 				8A7D20261231000100000002 /* StreamInput.swift */,
 				8A7D20261231000300000002 /* StreamTextInput.swift */,
+				8A7D20270101000100000002 /* StreamKeyboardBar.swift */,
 				8A7D20261231000400000002 /* StreamTextBuffer.swift */,
 				8A7D20261231000200000002 /* StreamGeometry.swift */,
 				27A923E129E8FEE900F54BDA /* UIViewControllerWrapper.swift */,
@@ -350,6 +353,7 @@
 				8A7D20261024000200000001 /* ClipboardText.swift in Sources */,
 				8A7D20261231000100000001 /* StreamInput.swift in Sources */,
 				8A7D20261231000300000001 /* StreamTextInput.swift in Sources */,
+				8A7D20270101000100000001 /* StreamKeyboardBar.swift in Sources */,
 				8A7D20261231000400000001 /* StreamTextBuffer.swift in Sources */,
 				8A7D20261231000200000001 /* StreamGeometry.swift in Sources */,
 				27E61A92292965FC00FF6563 /* AppDelegate.swift in Sources */,

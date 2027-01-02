@@ -114,29 +114,12 @@ final class StreamClipboardController: UIResponder, ObservableObject {
 		}
 	}
 
-	func addButtons(to stack: UIStackView) {
-		let copyButton = UIButton(type: .system)
-		copyButton.setTitle(localizedString("Copy"), for: .normal)
-		copyButton.setTitleColor(.white, for: .normal)
-		copyButton.backgroundColor = .black
-		copyButton.layer.cornerRadius = 8
-		copyButton.accessibilityLabel = localizedString("Copy selected text from host")
-		copyButton.addTarget(self, action: #selector(copySelection), for: .touchUpInside)
-		copyButton.widthAnchor.constraint(equalToConstant: 52).isActive = true
-		copyButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
-		stack.addArrangedSubview(copyButton)
-		let pasteButton = makePasteControl()
-		pasteButton.widthAnchor.constraint(equalToConstant: 90).isActive = true
-		pasteButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
-		stack.addArrangedSubview(pasteButton)
-	}
-
-	func makePasteControl() -> UIView {
+	func makePasteControl(iconOnly: Bool = false) -> UIView {
 		if #available(iOS 16.0, *) {
 			let config = UIPasteControl.Configuration()
-			config.displayMode = .iconAndLabel
+			config.displayMode = iconOnly ? .iconOnly : .iconAndLabel
 			config.baseForegroundColor = .white
-			config.baseBackgroundColor = UIColor.black.withAlphaComponent(0.8)
+			config.baseBackgroundColor = iconOnly ? .clear : UIColor.black.withAlphaComponent(0.8)
 			config.cornerRadius = 8
 			let control = UIPasteControl(configuration: config)
 			control.target = self
@@ -144,8 +127,14 @@ final class StreamClipboardController: UIResponder, ObservableObject {
 			return control
 		}
 		let button = UIButton(type: .system)
-		button.setTitle(localizedString("Paste"), for: .normal)
-		button.setTitleColor(.white, for: .normal)
+		if iconOnly {
+			button.setImage(UIImage(systemName: "doc.on.clipboard"), for: .normal)
+			button.tintColor = .white
+			button.accessibilityLabel = localizedString("Paste")
+		} else {
+			button.setTitle(localizedString("Paste"), for: .normal)
+			button.setTitleColor(.white, for: .normal)
+		}
 		button.addTarget(self, action: #selector(paste(_:)), for: .touchUpInside)
 		return button
 	}
