@@ -127,7 +127,7 @@ extension ParsecViewController {
 		onKeyboardVisibilityChanged?(false)
 	}
 
-	private func updateKeyboardViewport(notification: NSNotification? = nil) {
+	func updateKeyboardViewport(notification: NSNotification? = nil) {
 		guard let window = viewIfLoaded?.window, scrollView != nil else { return }
 		let keyboard: CGRect
 		if streamInput.keyboardFrameInScreen.isNull {
@@ -375,9 +375,7 @@ extension ParsecViewController {
 		cancelAutoKeyboard()
 		let modifier = usesGUI ? KEY_LGUI : KEY_LCTRL
 		let name = usesGUI ? "LGUI" : "CONTROL"
-		let toolbarHeld = keyboardAccessoriesView.map {
-			toolbarButtons(in: $0).contains { $0.keyText == name && $0.isOn }
-		} ?? false
+		let toolbarHeld = keyboardAccessoriesView?.isModifierHeld(name) == true
 		let physicallyHeld = usesGUI ? (!streamInput.physicalCommandKeys.isEmpty || optCmdRemapActive) : !streamInput.physicalControlKeys.isEmpty
 		let pressModifier = !toolbarHeld && !physicallyHeld
 		if pressModifier { CParsec.sendKeyboardMessage(keyCode: modifier.rawValue, pressed: true) }
