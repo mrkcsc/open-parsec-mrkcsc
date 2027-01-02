@@ -46,7 +46,7 @@ final class ClipboardSync {
 
 		// Mark it seen before reading, so a declined paste prompt is not repeated every poll.
 		lastChangeCount = pasteboard.changeCount
-		guard pasteboard.hasStrings, let text = pasteboard.string else { return }
+		guard !pasteboard.hasImages, pasteboard.hasStrings, let text = pasteboard.string else { return }
 
 		guard ClipboardText.validationError(text) == nil else { return }
 		CParsec.sendUserData(type: .clipboard, message: Data(text.utf8))

@@ -23,7 +23,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
     var lastMouseY: Int32 = -1
     var lastCursorHidden: Bool = false
 	let streamInput = StreamInputState(hostID: ParsecBackgroundManager.shared.lastPeerId)
-	lazy var clipboard = StreamClipboardController(service: CParsec.parsecImpl) { [weak self] key, command in
+	lazy var clipboard = StreamClipboardController(controller: self, service: CParsec.parsecImpl) { [weak self] key, command in
 		self?.sendShortcut(key, usesGUI: command)
 	}
 	var zoomEnabled = SettingsHandler.zoomEnabled
@@ -345,17 +345,20 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 
 		NotificationCenter.default.addObserver(
 			self,
-			selector: #selector(keyboardWillChangeFrame),
-			name: UIResponder.keyboardWillChangeFrameNotification,
-			object: nil
-		)
-		NotificationCenter.default.addObserver(
-			self,
 			selector: #selector(inputWasReleased),
 			name: NSNotification.Name("ParsecInputReleased"),
 			object: nil
 		)
+	}
 
+	override func viewWillAppear(_ animated: Bool) {
+		super.viewWillAppear(animated)
+		NotificationCenter.default.addObserver(
+			self,
+			selector: #selector(keyboardWillChangeFrame),
+			name: UIResponder.keyboardWillChangeFrameNotification,
+			object: nil
+		)
 		NotificationCenter.default.addObserver(
 			self,
 			selector: #selector(keyboardWillHide),
@@ -370,7 +373,6 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 			name: UIApplication.willResignActiveNotification,
 			object: nil
 		)
-
 	}
 
 	override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {

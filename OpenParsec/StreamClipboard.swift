@@ -1,8 +1,10 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 import ParsecSDK
 
 final class StreamClipboardController: UIResponder, ObservableObject {
+	let images: StreamImageTransfer
 	@Published private(set) var message: String?
 	@Published private(set) var isPasting = false
 	@Published var usesCommand: Bool {
@@ -13,12 +15,14 @@ final class StreamClipboardController: UIResponder, ObservableObject {
 	private var backgroundObserver: NSObjectProtocol?
 	private var pasteRequest = UUID()
 
-	init(service: ParsecService, shortcut: @escaping (ParsecKeycode, Bool) -> Void) {
+	init(controller: ParsecViewController, service: ParsecService, shortcut: @escaping (ParsecKeycode, Bool) -> Void) {
+		images = StreamImageTransfer(controller: controller, service: service)
 		self.service = service
 		self.shortcut = shortcut
 		usesCommand = UserDefaults.standard.object(forKey: "clipboardUsesCommand") as? Bool ?? true
 		super.init()
-		pasteConfiguration = UIPasteConfiguration(forAccepting: NSString.self)
+		pasteConfiguration = UIPasteConfiguration(acceptableTypeIdentifiers:
+			[UTType.image.identifier] + NSString.readableTypeIdentifiersForItemProvider)
 		backgroundObserver = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification,
 			object: nil, queue: .main) { [weak self] _ in
 			self?.pasteRequest = UUID()
@@ -51,12 +55,18 @@ final class StreamClipboardController: UIResponder, ObservableObject {
 	}
 
 	override func canPaste(_ itemProviders: [NSItemProvider]) -> Bool {
-		!isPasting && itemProviders.contains { $0.canLoadObject(ofClass: NSString.self) }
+		!isPasting && itemProviders.contains {
+			$0.hasItemConformingToTypeIdentifier(UTType.image.identifier) || $0.canLoadObject(ofClass: NSString.self)
+		}
 	}
 
 	override func paste(itemProviders: [NSItemProvider]) {
-		guard !isPasting, isActive,
-			  let provider = itemProviders.first(where: { $0.canLoadObject(ofClass: NSString.self) }) else { return }
+		guard !isPasting, isActive else { return }
+		if let image = itemProviders.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }) {
+			images.pasteImage(image)
+			return
+		}
+		guard let provider = itemProviders.first(where: { $0.canLoadObject(ofClass: NSString.self) }) else { return }
 		let generation = service.connectionGeneration
 		let request = UUID()
 		pasteRequest = request
@@ -77,7 +87,11 @@ final class StreamClipboardController: UIResponder, ObservableObject {
 
 	override func paste(_ sender: Any?) {
 		guard !isPasting, isActive else { return }
-		guard let text = UIPasteboard.general.string else { message = "Copy some text first."; return }
+		if UIPasteboard.general.hasImages {
+			paste(itemProviders: UIPasteboard.general.itemProviders)
+			return
+		}
+		guard let text = UIPasteboard.general.string else { message = "Copy text or an image first."; return }
 		pasteRequest = UUID()
 		isPasting = true
 		send(text, generation: service.connectionGeneration, request: pasteRequest)
@@ -123,7 +137,7 @@ final class StreamClipboardController: UIResponder, ObservableObject {
 			config.cornerRadius = 8
 			let control = UIPasteControl(configuration: config)
 			control.target = self
-			control.accessibilityHint = localizedString("Paste text from this device into the host")
+			control.accessibilityHint = localizedString("Paste text into the host or send a copied image as a file")
 			return control
 		}
 		let button = UIButton(type: .system)

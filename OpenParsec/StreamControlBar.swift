@@ -32,6 +32,16 @@ extension ParsecView {
 	@ViewBuilder var touchAndClipboardRows: some View {
 		StreamClipboardControls(clipboard: parsecViewController.clipboard, enabled: hostControlsEnabled)
 			.foregroundColor(.white)
+		Button(action: parsecViewController.clipboard.images.choosePhoto) {
+			sessionRow("Send Photo", "photo")
+		}
+		.disabled(!hostControlsEnabled)
+		if #available(iOS 16.0, *) {
+			Button(action: parsecViewController.clipboard.images.configure) {
+				sessionRow("Taildrop Shortcut", "paperplane")
+			}
+			.disabled(!hostControlsEnabled)
+		}
 		Button(action: parsecViewController.resetZoom) {
 			sessionRow("Reset Zoom", "arrow.counterclockwise")
 		}

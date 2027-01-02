@@ -44,7 +44,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
 	private var pendingUnpause: DispatchWorkItem?
 
+	func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+		for context in URLContexts { StreamImageTransfer.returned(from: context.url) }
+	}
+
 	func sceneDidBecomeActive(_ scene: UIScene) {
+		StreamImageTransfer.resumed()
 		if #available(iOS 15.0, *) {
 			PictureInPictureManager.shared.stopPiP()
 			if PictureInPictureManager.shared.stopFramePump() {

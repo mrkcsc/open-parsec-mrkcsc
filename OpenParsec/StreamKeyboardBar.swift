@@ -83,6 +83,9 @@ final class StreamKeyboardBar: UIView, UIScrollViewDelegate {
 		copy.addTarget(controller.clipboard, action: #selector(StreamClipboardController.copySelection), for: .touchUpInside)
 		row.addArrangedSubview(copy)
 		row.addArrangedSubview(controller.clipboard.makePasteControl(iconOnly: true))
+		let photo = KeyboardBarButton(symbol: "photo", label: "Send photo")
+		photo.addTarget(controller.clipboard.images, action: #selector(StreamImageTransfer.choosePhoto), for: .touchUpInside)
+		row.addArrangedSubview(photo)
 
 		for direction in ["left", "up", "down", "right"] {
 			let key = direction.uppercased()
